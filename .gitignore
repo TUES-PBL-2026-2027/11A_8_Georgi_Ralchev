@@ -1,0 +1,17 @@
+# Maven
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Секрети и локални настройки
+.env
+
+# ОС
+.DS_Store
+Thumbs.db
