@@ -41,6 +41,12 @@ public final class Exchange {
         return new OrderExecution(order, result.matchedOrders(), result.trades(), cashMovements);
     }
 
+    /** Връща в книгата поръчка, която е чакала преди рестарт. Вика се по реда на номерата. */
+    public void restore(LimitOrder order) {
+        book(order.company()).rest(order);
+        lockFor(order);
+    }
+
     public LimitOrder cancel(ParticipantId participant, OrderId id) {
         LimitOrder order = waitingOrders.get(id);
         if (order == null || !order.participant().equals(participant)) {
