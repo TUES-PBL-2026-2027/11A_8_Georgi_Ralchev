@@ -1,0 +1,23 @@
+# База за локална работа. При първото пускане създава схемата и примерната игра „Демо“.
+#   docker compose -f deploy/docker-compose.yml up -d --wait
+name: miniex
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: miniex
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - ../database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Проверява по мрежата, защото по време на първоначалните скриптове базата слуша само локално.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d miniex"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  db-data:
