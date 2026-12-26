@@ -48,7 +48,7 @@ flowchart LR
 
 ## Технологии
 
-Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CSS, JavaScript, Lightweight Charts · JUnit 5, AssertJ, Testcontainers · Docker Compose на виртуална машина в Azure · GitHub Actions
+Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CSS, JavaScript, Lightweight Charts · JUnit 5, AssertJ, Testcontainers · Docker Compose · Kubernetes (локален клъстер) · GitHub Actions
 
 ## Състояние
 
@@ -58,7 +58,16 @@ Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CS
 | Сметки: заключване на пари и акции, комисиона, ценови коридор, забрана за сделка със себе си | ✅ |
 | Команди в една опашка за всяка игра (`GameLoop`) | ✅ |
 | Запис в PostgreSQL в една транзакция на команда и зареждане след рестарт | ✅ |
-| Икономика по тримесечия, ботове, вход, REST и WebSocket, сайт, Flyway, сървър в Azure | предстои |
+| Икономика по тримесечия, ботове, вход, REST и WebSocket, сайт, Flyway, CI/CD и Kubernetes | предстои |
+
+## Промени спрямо плана
+
+| В [плана](docs/Phase1-Plan.pdf) | Сега | Защо |
+| --- | --- | --- |
+| Виртуална машина в Azure, без Kubernetes (раздел 8) | локален Kubernetes клъстер в Docker Desktop, без Azure | критериите по ВОТ от 14.12 изискват Kubernetes и допускат локален клъстер |
+| Flyway миграции | засега направо `database/schema.sql` | схемата още не се е променяла; Flyway влиза с първата промяна по нея |
+
+Всяка игра живее в паметта на един процес. Затова в Kubernetes приложението ще върви в едно копие, а при обновяване старото ще спира, преди да тръгне новото.
 
 ## Къде какво има
 
