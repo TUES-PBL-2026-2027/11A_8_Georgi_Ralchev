@@ -16,6 +16,29 @@ class MarketRulesTest {
     }
 
     @Test
+    void buyingInSmallPartsNeverCostsMoreThanWasLocked() {
+        ParticipantId buyer = new ParticipantId(1);
+        ParticipantId seller = new ParticipantId(2);
+        CompanyId company = new CompanyId(1);
+        Account buyerAccount = new Account(buyer, Money.of("300.30"));
+        Account sellerAccount = new Account(seller, Money.ZERO);
+        sellerAccount.addShares(company, 60);
+        Exchange exchange = new Exchange(new Commission(new BigDecimal("0.0010")), new PriceBand(BigDecimal.ONE));
+        exchange.open(buyerAccount);
+        exchange.open(sellerAccount);
+        exchange.list(company, Money.of("5.00"));
+
+        // Всичките пари на купувача са заключени, после поръчката се изпълнява акция по акция.
+        exchange.place(new LimitOrder(new OrderId(1), buyer, company, Side.BUY, 60, Money.of("5.00")));
+        for (long id = 2; id <= 61; id++) {
+            exchange.place(new MarketOrder(new OrderId(id), seller, company, Side.SELL, 1));
+        }
+
+        assertThat(buyerAccount.shares(company)).isEqualTo(60);
+        assertThat(buyerAccount.reservedCash()).isEqualTo(Money.ZERO);
+    }
+
+    @Test
     void priceBandIncludesItsEdges() {
         PriceBand band = new PriceBand(new BigDecimal("0.20"));
         Money last = Money.of("10.00");

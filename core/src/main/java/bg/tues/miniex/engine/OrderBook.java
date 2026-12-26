@@ -60,6 +60,29 @@ public final class OrderBook {
         return level == null ? 0 : level.totalQuantity();
     }
 
+    /** Общата стойност на първите {@code quantity} акции от дадената страна, или на всички, ако са по-малко. */
+    public Money valueOfBest(Side side, long quantity) {
+        Money value = Money.ZERO;
+        long needed = quantity;
+        for (Map.Entry<Money, PriceLevel> level : levels(side).entrySet()) {
+            if (needed == 0) {
+                break;
+            }
+            long taken = Math.min(needed, level.getValue().totalQuantity());
+            value = value.plus(level.getKey().times(taken));
+            needed -= taken;
+        }
+        return value;
+    }
+
+    /** Чака ли поръчка на същия участник, с която новата би могла да се срещне. */
+    public boolean hasOwnOrderAgainst(Order incoming) {
+        return ordersById.values().stream()
+                .filter(resting -> resting.participant().equals(incoming.participant()))
+                .filter(resting -> resting.side() != incoming.side())
+                .anyMatch(resting -> incoming.canTradeAt(resting.limitPrice()));
+    }
+
     private NavigableMap<Money, PriceLevel> levels(Side side) {
         return side == Side.BUY ? bids : asks;
     }
