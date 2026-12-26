@@ -50,6 +50,20 @@ class ExchangeTest {
     }
 
     @Test
+    void everyCashMovementIsReported() {
+        exchange.place(limit(SELLER, Side.SELL, 60, "10.00"));
+
+        OrderExecution execution = exchange.place(limit(BUYER, Side.BUY, 60, "10.10"));
+
+        Trade trade = execution.trades().getFirst();
+        assertThat(execution.cashMovements()).containsExactlyInAnyOrder(
+                new CashMovement(BUYER, Money.of("-600.00"), LedgerReason.TRADE_BUY, trade),
+                new CashMovement(BUYER, Money.of("-6.00"), LedgerReason.COMMISSION, trade),
+                new CashMovement(SELLER, Money.of("600.00"), LedgerReason.TRADE_SELL, trade),
+                new CashMovement(SELLER, Money.of("-6.00"), LedgerReason.COMMISSION, trade));
+    }
+
+    @Test
     void partlyFilledBuyKeepsOnlyTheRestLocked() {
         exchange.place(limit(BUYER, Side.BUY, 60, "10.00"));
 

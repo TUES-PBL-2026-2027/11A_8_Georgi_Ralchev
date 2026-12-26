@@ -1,6 +1,8 @@
 package bg.tues.miniex.engine;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Борсата на една игра: проверява поръчките, пуска ги към двигателя и урежда сметките след сделка. */
@@ -30,12 +32,13 @@ public final class Exchange {
         }
     }
 
-    public MatchResult place(Order order) {
+    public OrderExecution place(Order order) {
         check(order);
         MatchResult result = engine.place(order);
-        result.trades().forEach(trade -> settle(trade, order));
+        List<CashMovement> cashMovements = new ArrayList<>();
+        result.trades().forEach(trade -> cashMovements.addAll(settle(trade, order)));
         result.restingOrder().ifPresent(this::lockFor);
-        return result;
+        return new OrderExecution(order, result.matchedOrders(), result.trades(), cashMovements);
     }
 
     public LimitOrder cancel(ParticipantId participant, OrderId id) {
@@ -100,7 +103,7 @@ public final class Exchange {
         return commission.addTo(order.limitPrice().times(quantity));
     }
 
-    private void settle(Trade trade, Order incoming) {
+    private List<CashMovement> settle(Trade trade, Order incoming) {
         OrderId restingId = trade.buyOrder().equals(incoming.id()) ? trade.sellOrder() : trade.buyOrder();
         LimitOrder resting = waitingOrders.get(restingId);
         unlock(resting, trade.quantity());
@@ -111,13 +114,26 @@ public final class Exchange {
         boolean incomingBuys = incoming.side() == Side.BUY;
         Account buyer = account(incomingBuys ? incoming.participant() : resting.participant());
         Account seller = account(incomingBuys ? resting.participant() : incoming.participant());
-        Money value = trade.price().times(trade.quantity());
-
-        buyer.withdraw(commission.addTo(value));
-        buyer.addShares(trade.company(), trade.quantity());
         seller.removeShares(trade.company(), trade.quantity());
-        seller.deposit(value.minus(commission.on(value)));
+        buyer.addShares(trade.company(), trade.quantity());
         lastPrices.put(trade.company(), trade.price());
+        return transferCash(trade, buyer, seller);
+    }
+
+    private List<CashMovement> transferCash(Trade trade, Account buyer, Account seller) {
+        Money value = trade.price().times(trade.quantity());
+        Money fee = commission.on(value);
+        buyer.withdraw(value.plus(fee));
+        seller.deposit(value.minus(fee));
+
+        List<CashMovement> movements = new ArrayList<>();
+        movements.add(new CashMovement(buyer.owner(), value.negated(), LedgerReason.TRADE_BUY, trade));
+        movements.add(new CashMovement(seller.owner(), value, LedgerReason.TRADE_SELL, trade));
+        if (fee.isPositive()) {
+            movements.add(new CashMovement(buyer.owner(), fee.negated(), LedgerReason.COMMISSION, trade));
+            movements.add(new CashMovement(seller.owner(), fee.negated(), LedgerReason.COMMISSION, trade));
+        }
+        return movements;
     }
 
     private void lockFor(LimitOrder order) {

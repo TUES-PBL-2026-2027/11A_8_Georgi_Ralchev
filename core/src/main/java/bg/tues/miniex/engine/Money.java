@@ -33,6 +33,10 @@ public record Money(BigDecimal amount) implements Comparable<Money> {
         return new Money(amount.multiply(BigDecimal.valueOf(quantity)));
     }
 
+    public Money negated() {
+        return new Money(amount.negate());
+    }
+
     public boolean isPositive() {
         return amount.signum() > 0;
     }

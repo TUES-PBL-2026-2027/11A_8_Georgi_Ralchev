@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.stream.LongStream;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,7 +25,7 @@ class ExchangeInvariantsTest {
             .mapToObj(id -> new Account(new ParticipantId(id), Money.of("20000.00")))
             .toList();
     private final List<LimitOrder> waiting = new ArrayList<>();
-    private Money commissionPaid = Money.ZERO;
+    private final Map<ParticipantId, Money> recorded = new HashMap<>();
     private int tradeCount;
 
     @ParameterizedTest
@@ -51,15 +53,14 @@ class ExchangeInvariantsTest {
                 return;
             }
             Order order = randomOrder(random, id);
-            MatchResult result = exchange.place(order);
+            OrderExecution execution = exchange.place(order);
             if (order instanceof LimitOrder limit) {
                 waiting.add(limit);
             }
-            for (Trade trade : result.trades()) {
-                Money fee = commission.on(trade.price().times(trade.quantity()));
-                commissionPaid = commissionPaid.plus(fee).plus(fee);
-                tradeCount++;
+            for (CashMovement movement : execution.cashMovements()) {
+                recorded.merge(movement.participant(), movement.amount(), Money::plus);
             }
+            tradeCount += execution.trades().size();
         } catch (OrderRejectedException expected) {
             // Отказите са част от сценария. Инвариантите трябва да важат и след тях.
         }
@@ -78,11 +79,11 @@ class ExchangeInvariantsTest {
     }
 
     private void assertInvariants() {
-        Money cash = accounts.stream().map(Account::cash).reduce(Money.ZERO, Money::plus);
         long shares = accounts.stream().mapToLong(account -> account.shares(COMPANY)).sum();
-        assertThat(cash.plus(commissionPaid)).isEqualTo(Money.of("20000.00").times(TRADERS));
         assertThat(shares).isEqualTo(1_000L * TRADERS);
         for (Account account : accounts) {
+            Money movements = recorded.getOrDefault(account.owner(), Money.ZERO);
+            assertThat(account.cash()).isEqualTo(Money.of("20000.00").plus(movements));
             assertThat(account.reservedCash()).isEqualTo(cashLockedByOrdersOf(account.owner()));
         }
     }

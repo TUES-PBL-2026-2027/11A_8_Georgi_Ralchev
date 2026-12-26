@@ -13,8 +13,17 @@ public final class MatchingEngine {
 
     public MatchResult place(Order incoming) {
         OrderBook book = book(incoming.company());
-        List<Trade> trades = match(incoming, book);
-        return new MatchResult(trades, restOrCancel(incoming, book));
+        List<Trade> trades = new ArrayList<>();
+        List<LimitOrder> matchedOrders = new ArrayList<>();
+        while (incoming.remaining() > 0) {
+            Optional<LimitOrder> next = book.first(incoming.side().opposite());
+            if (next.isEmpty() || !incoming.canTradeAt(next.get().limitPrice())) {
+                break;
+            }
+            trades.add(trade(incoming, next.get(), book));
+            matchedOrders.add(next.get());
+        }
+        return new MatchResult(trades, matchedOrders, restOrCancel(incoming, book));
     }
 
     /** Отменя чакаща поръчка. Връща празно, ако тя вече не е в никоя книга. */
@@ -29,18 +38,6 @@ public final class MatchingEngine {
 
     public OrderBook book(CompanyId company) {
         return books.computeIfAbsent(company, id -> new OrderBook());
-    }
-
-    private static List<Trade> match(Order incoming, OrderBook book) {
-        List<Trade> trades = new ArrayList<>();
-        while (incoming.remaining() > 0) {
-            Optional<LimitOrder> next = book.first(incoming.side().opposite());
-            if (next.isEmpty() || !incoming.canTradeAt(next.get().limitPrice())) {
-                break;
-            }
-            trades.add(trade(incoming, next.get(), book));
-        }
-        return trades;
     }
 
     /** Сделката става на цената на чакащата поръчка, защото тя е била обявена първа. */
