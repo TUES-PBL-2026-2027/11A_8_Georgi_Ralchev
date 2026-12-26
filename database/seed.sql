@@ -100,7 +100,7 @@ SELECT b.company_id, b.id, s.id, s.limit_price, 10
 FROM orders b JOIN orders s ON s.company_id = b.company_id AND s.side = 'SELL'
 WHERE b.side = 'BUY';
 
--- Пари: 485.00 за сделката и 0.1% комисиона за всяка страна (0.49 след закръгляне).
+-- Пари: 485.00 за сделката и 0.1% комисиона за всяка страна (0.48, закръглена надолу).
 INSERT INTO ledger_entries (participant_id, amount, reason, trade_id)
 SELECT o.participant_id, x.amount, x.reason::ledger_reason, t.id
 FROM trades t
@@ -108,7 +108,7 @@ JOIN orders o ON o.id IN (t.buy_order_id, t.sell_order_id)
 JOIN LATERAL (VALUES
     (CASE WHEN o.id = t.buy_order_id THEN -(t.price * t.quantity) ELSE t.price * t.quantity END,
      CASE WHEN o.id = t.buy_order_id THEN 'TRADE_BUY' ELSE 'TRADE_SELL' END),
-    (-round(t.price * t.quantity * 0.0010, 2), 'COMMISSION')
+    (-trunc(t.price * t.quantity * 0.0010, 2), 'COMMISSION')
 ) AS x(amount, reason) ON true;
 
 -- Акциите се преместват от продавача към купувача.
