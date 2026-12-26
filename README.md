@@ -1,11 +1,12 @@
 # MiniEx: симулирана борса, в която цената се ражда пред очите ти
 
-**Фаза 1** · Георги Ралчев · 11А клас · № 8 · ТУЕС
+**Фаза 2** · Георги Ралчев · 11А клас · № 8 · ТУЕС
 
 | Етап | Документ | Файлове |
 | --- | --- | --- |
 | Планиране | [docs/Phase1-Plan.pdf](docs/Phase1-Plan.pdf) | |
 | Моделиране на базата | [docs/Phase1-Database.pdf](docs/Phase1-Database.pdf) | [database/](database/) |
+| Backend: борсата и записът в базата | този файл | [core/](core/), [app/](app/) |
 
 Проектът е общ по **ООП**, **Бази данни**, **Виртуализация и облачни технологии** и **Разработка на софтуер**.
 
@@ -51,4 +52,44 @@ Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CS
 
 ## Състояние
 
-Проектът е във Фаза 1. Хранилището съдържа плана и модела на базата данни. Схемата в `database/` е пусната и проверена на PostgreSQL 16. Инструкциите за стартиране на приложението ще бъдат добавени с първата работеща версия.
+| Част | Готово |
+| --- | --- |
+| Книга с поръчки, limit и market поръчки, сдвояване по цена и време | ✅ |
+| Сметки: заключване на пари и акции, комисиона, ценови коридор, забрана за сделка със себе си | ✅ |
+| Команди в една опашка за всяка игра (`GameLoop`) | ✅ |
+| Запис в PostgreSQL в една транзакция на команда и зареждане след рестарт | ✅ |
+| Икономика по тримесечия, ботове, вход, REST и WebSocket, сайт, Flyway, сървър в Azure | предстои |
+
+## Къде какво има
+
+| Пакет | Отговаря за |
+| --- | --- |
+| [`engine`](core/src/main/java/bg/tues/miniex/engine) | правилата на борсата; чиста Java, без външни библиотеки |
+| [`application`](app/src/main/java/bg/tues/miniex/application) | команди, опашка, събития и интерфейсът `GameRepository` |
+| [`infrastructure`](app/src/main/java/bg/tues/miniex/infrastructure) | `JdbcGameRepository`: SQL и транзакции |
+
+Пътят на една поръчка: `PlaceOrderCommand` → `GameLoop` (чака реда си) → `Exchange` (проверка, сдвояване, сметки) → `JdbcGameRepository` (запис) → събитие `TradeExecuted`.
+
+## Пускане
+
+Нужни са JDK 21 или по-нов и Docker. Maven се тегли сам. Командите са за PowerShell от папката на хранилището. На Linux и macOS вместо `.\mvnw.cmd` се пише `./mvnw`.
+
+**Тестове.** Част от тях пускат истински PostgreSQL в Docker. Ако Docker не работи, се прескачат.
+
+```powershell
+.\mvnw.cmd test
+```
+
+**Демо:** Ана купува 10 акции NOVA в примерната игра, после играта се зарежда наново от базата.
+
+```powershell
+docker compose -f deploy/docker-compose.yml up -d --wait
+.\mvnw.cmd -q install -DskipTests
+.\mvnw.cmd -q -pl app exec:java
+```
+
+Спиране и изтриване на примерната база:
+
+```powershell
+docker compose -f deploy/docker-compose.yml down -v
+```
