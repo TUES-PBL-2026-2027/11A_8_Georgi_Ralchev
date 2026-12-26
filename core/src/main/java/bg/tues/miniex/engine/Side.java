@@ -2,5 +2,9 @@ package bg.tues.miniex.engine;
 
 public enum Side {
     BUY,
-    SELL
+    SELL;
+
+    public Side opposite() {
+        return this == BUY ? SELL : BUY;
+    }
 }
