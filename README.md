@@ -59,8 +59,9 @@ Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CS
 | Команди в една опашка за всяка игра (`GameLoop`) | ✅ |
 | Запис в PostgreSQL в една транзакция на команда и зареждане след рестарт | ✅ |
 | Тримесечия: очаквана и реална печалба, изненада, подем и рецесия, събития, дивиденти | ✅ |
+| Справедлива цена и правилото на бота за стойност | ✅ |
 | Тестове в GitHub Actions при всеки push | ✅ |
-| Ботове, справедлива цена, пускане на събития от администратора, вход, REST и WebSocket, сайт, Flyway, доставка и Kubernetes | предстои |
+| Останалите ботове и автоматичната им търговия, пускане на събития от администратора, вход, REST и WebSocket, сайт, Flyway, доставка и Kubernetes | предстои |
 
 ## Промени спрямо плана
 
@@ -82,6 +83,7 @@ Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CS
 | --- | --- |
 | [`engine`](core/src/main/java/bg/tues/miniex/engine) | правилата на борсата; чиста Java, без външни библиотеки |
 | [`economy`](core/src/main/java/bg/tues/miniex/economy) | тримесечията: печалби, сектори, събития; също чиста Java |
+| [`bot`](core/src/main/java/bg/tues/miniex/bot) | как решава всеки вид бот; също чиста Java |
 | [`application`](app/src/main/java/bg/tues/miniex/application) | команди, опашка, събития и интерфейсът `GameRepository` |
 | [`infrastructure`](app/src/main/java/bg/tues/miniex/infrastructure) | `JdbcGameRepository`: SQL и транзакции |
 

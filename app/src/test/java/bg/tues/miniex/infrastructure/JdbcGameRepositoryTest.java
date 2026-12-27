@@ -11,6 +11,9 @@ import bg.tues.miniex.application.NextQuarterCommand;
 import bg.tues.miniex.application.OrderResult;
 import bg.tues.miniex.application.PlaceOrderCommand;
 import bg.tues.miniex.application.QuarterResult;
+import bg.tues.miniex.economy.Company;
+import bg.tues.miniex.economy.Economy;
+import bg.tues.miniex.economy.FairPrice;
 import bg.tues.miniex.economy.Quarter;
 import bg.tues.miniex.engine.Account;
 import bg.tues.miniex.engine.CompanyId;
@@ -42,7 +45,7 @@ import org.testcontainers.utility.MountableFile;
 
 /**
  * Истински PostgreSQL с играта от database/seed.sql: маркет мейкърът продава 40 NOVA по 48.50,
- * а Борис чака да купи 20 VOLT по 25.00.
+ * а Борис чака да купи 20 VOLT по 30.00.
  */
 @Testcontainers(disabledWithoutDocker = true)
 class JdbcGameRepositoryTest {
@@ -182,9 +185,37 @@ class JdbcGameRepositoryTest {
     }
 
     @Test
+    void gameStartsAtTheFairPrice() throws SQLException {
+        // Първото тримесечие още не е минало: неразпределената му печалба не е била в компанията.
+        assertThat(number("""
+                SELECT count(*) FROM companies c
+                JOIN sectors s ON s.id = c.sector_id
+                JOIN quarter_reports q ON q.company_id = c.id AND q.quarter_no = 1
+                WHERE c.initial_price <> round(
+                    s.fair_pe * (SELECT sum(actual_eps) FROM quarter_reports r
+                                 WHERE r.company_id = c.id AND r.quarter_no BETWEEN -3 AND 0)
+                    + c.cash_per_share - (q.actual_eps - q.dividend_per_share), 2)
+                """)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void fairPriceUsesTheLastFourReportsAlsoAfterARestart() {
+        // 22 × (0.50 + 0.51 + 0.52 + 0.61) + 4.00
+        assertThat(economyFromDatabase().fairPrice(nova)).isEqualTo(Money.of("51.08"));
+
+        Quarter next = loop.submit(new NextQuarterCommand()).join().quarter();
+
+        Company company = next.companies().stream().filter(c -> c.id().equals(nova)).findFirst().orElseThrow();
+        assertThat(company.lastYearEps()).startsWith(new BigDecimal("0.5100"), new BigDecimal("0.5200"),
+                new BigDecimal("0.6100"));
+        assertThat(economyFromDatabase().fairPrice(nova))
+                .isEqualTo(FairPrice.of(new BigDecimal("22"), company.lastYearEps(), company.cashPerShare()));
+    }
+
+    @Test
     void restartDoesNotChangeTheNextQuarters() {
         for (int i = 0; i < 5; i++) {
-            Quarter fromDatabase = new JdbcGameRepository(dataSource).load(game).economy().nextQuarter();
+            Quarter fromDatabase = economyFromDatabase().nextQuarter();
 
             Quarter fromMemory = loop.submit(new NextQuarterCommand()).join().quarter();
 
@@ -251,6 +282,10 @@ class JdbcGameRepositoryTest {
     /** Какво би видял нов сървър, който тепърва зарежда играта. */
     private Exchange afterRestart() {
         return new JdbcGameRepository(dataSource).load(game).exchange();
+    }
+
+    private Economy economyFromDatabase() {
+        return new JdbcGameRepository(dataSource).load(game).economy();
     }
 
     private void assertCashMatchesLedger() throws SQLException {

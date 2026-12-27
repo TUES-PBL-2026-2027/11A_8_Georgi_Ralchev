@@ -1,9 +1,12 @@
 package bg.tues.miniex.economy;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import bg.tues.miniex.engine.CompanyId;
+import bg.tues.miniex.engine.Money;
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -61,6 +64,26 @@ class EconomyTest {
     }
 
     @Test
+    void reportChangesTheFairPrice() {
+        EconomicEvent badNews = event(new EventTarget.WholeMarket(), "-0.50", 1, 1);
+        Economy economy = economy(1, "0", List.of(COMPANY), List.of(badNews));
+        // P/E 10 × (4 × 2.00) + 5.00
+        assertThat(economy.fairPrice(COMPANY.id())).isEqualTo(Money.of("85.00"));
+
+        economy.nextQuarter();
+
+        // Новото тримесечие (1.00) измества най-старото, а 0.60 нераздадени отиват при парите.
+        assertThat(economy.fairPrice(COMPANY.id())).isEqualTo(Money.of("75.60"));
+    }
+
+    @Test
+    void unknownCompanyHasNoFairPrice() {
+        Economy economy = economy(1, "0", List.of(COMPANY), List.of());
+
+        assertThatIllegalArgumentException().isThrownBy(() -> economy.fairPrice(new CompanyId(99)));
+    }
+
+    @Test
     void sectorSwitchesItsCycle() {
         Economy economy = economy(1, "1", List.of(COMPANY), List.of());
 
@@ -104,12 +127,12 @@ class EconomyTest {
 
     private static Sector sector(long id, String switchChance) {
         return new Sector(new SectorId(id), SectorCycle.EXPANSION, BigDecimal.ZERO, new BigDecimal("-0.05"),
-                new BigDecimal(switchChance));
+                new BigDecimal(switchChance), new BigDecimal("10"));
     }
 
     private static Company company(long id, SectorId sector, String volatility) {
         return new Company(new CompanyId(id), sector, BigDecimal.ZERO, new BigDecimal(volatility),
-                new BigDecimal("0.40"), new BigDecimal("2.00"), new BigDecimal("5.00"));
+                new BigDecimal("0.40"), Collections.nCopies(4, new BigDecimal("2.00")), new BigDecimal("5.00"));
     }
 
     private static EconomicEvent event(EventTarget target, String effect, int start, int duration) {

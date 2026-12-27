@@ -1,10 +1,13 @@
 package bg.tues.miniex.economy;
 
+import bg.tues.miniex.engine.CompanyId;
+import bg.tues.miniex.engine.Money;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 
@@ -35,6 +38,13 @@ public final class Economy {
         return quarter;
     }
 
+    /** Справедливата цена според отчетите, излезли досега. Сменя се само с нов отчет, а не от търговията. */
+    public Money fairPrice(CompanyId id) {
+        Company company = find(companies, candidate -> candidate.id().equals(id));
+        Sector sector = find(sectors, candidate -> candidate.id().equals(company.sector()));
+        return FairPrice.of(sector.fairPe(), company.lastYearEps(), company.cashPerShare());
+    }
+
     public Quarter nextQuarter() {
         quarter++;
         RandomGenerator random = randomOf(quarter);
@@ -59,6 +69,11 @@ public final class Economy {
         BigDecimal expected = model.expectedEps(company, sector);
         BigDecimal actual = model.actualEps(company, sector, eventEffect, random);
         return new QuarterReport(company.id(), quarter, expected, actual, company.dividendFor(actual));
+    }
+
+    private static <T> T find(List<T> items, Predicate<T> wanted) {
+        return items.stream().filter(wanted).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("not in this economy"));
     }
 
     /** Случайните числа зависят само от играта и тримесечието, затова рестарт на сървъра не ги променя. */

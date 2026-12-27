@@ -9,6 +9,7 @@ import bg.tues.miniex.economy.SectorCycle;
 import bg.tues.miniex.economy.SectorId;
 import bg.tues.miniex.economy.SimpleGrowthModel;
 import bg.tues.miniex.engine.CompanyId;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -20,7 +21,7 @@ final class EconomyReader {
 
     // Случайните числа се раздават по реда на редовете, затова той трябва да е винаги същият.
     private static final String SECTORS = """
-            SELECT id, cycle, growth_expansion, growth_recession, switch_chance
+            SELECT id, cycle, growth_expansion, growth_recession, switch_chance, fair_pe
             FROM sectors
             WHERE game_id = ?
             ORDER BY id
@@ -28,10 +29,11 @@ final class EconomyReader {
 
     private static final String COMPANIES = """
             SELECT c.id, c.sector_id, c.company_growth, c.volatility, c.payout_ratio, c.cash_per_share,
-                   (SELECT r.actual_eps FROM quarter_reports r
-                    WHERE r.company_id = c.id
-                    ORDER BY r.quarter_no DESC
-                    LIMIT 1) AS last_eps
+                   (SELECT array_agg(r.actual_eps ORDER BY r.quarter_no)
+                    FROM (SELECT quarter_no, actual_eps FROM quarter_reports
+                          WHERE company_id = c.id
+                          ORDER BY quarter_no DESC
+                          LIMIT 4) r) AS last_year_eps
             FROM companies c
             WHERE c.game_id = ?
             ORDER BY c.id
@@ -60,13 +62,13 @@ final class EconomyReader {
     private static Sector sector(ResultSet row) throws SQLException {
         return new Sector(new SectorId(row.getLong("id")), SectorCycle.valueOf(row.getString("cycle")),
                 row.getBigDecimal("growth_expansion"), row.getBigDecimal("growth_recession"),
-                row.getBigDecimal("switch_chance"));
+                row.getBigDecimal("switch_chance"), row.getBigDecimal("fair_pe"));
     }
 
     private static Company company(ResultSet row) throws SQLException {
         return new Company(new CompanyId(row.getLong("id")), new SectorId(row.getLong("sector_id")),
                 row.getBigDecimal("company_growth"), row.getBigDecimal("volatility"),
-                row.getBigDecimal("payout_ratio"), row.getBigDecimal("last_eps"),
+                row.getBigDecimal("payout_ratio"), List.of((BigDecimal[]) row.getArray("last_year_eps").getArray()),
                 row.getBigDecimal("cash_per_share"));
     }
 

@@ -25,13 +25,14 @@ FROM games g,
              ('Енергетика', 'RECESSION', 0.0150, -0.0100, 0.100, 12.00)) AS s(name, cycle, ge, gr, sw, pe)
 WHERE g.join_code = 'DEMO01';
 
+-- Началната цена е справедливата: P/E × печалбата от тримесечия -3..0 + парите на акция преди отчета за първото.
 INSERT INTO companies (game_id, sector_id, ticker, name, shares_outstanding,
                        company_growth, volatility, payout_ratio, cash_per_share, initial_price)
 SELECT g.id, s.id, c.ticker, c.name, c.shares, c.growth, c.vol, c.payout, c.cps, c.price
 FROM games g
-JOIN (VALUES ('Технологии', 'NOVA', 'Нова Софт',      10000, 0.0100, 0.1500, 0.2000, 4.0000, 48.00),
-             ('Технологии', 'PIXL', 'Пиксел Медия',   10000, 0.0050, 0.2500, 0.0000, 2.0000, 31.00),
-             ('Енергетика', 'VOLT', 'Волт Енерджи',   10000, 0.0000, 0.0800, 0.6000, 6.0000, 26.00))
+JOIN (VALUES ('Технологии', 'NOVA', 'Нова Софт',      10000, 0.0100, 0.1500, 0.2000, 4.0000, 47.95),
+             ('Технологии', 'PIXL', 'Пиксел Медия',   10000, 0.0050, 0.2500, 0.0000, 2.0000, 32.68),
+             ('Енергетика', 'VOLT', 'Волт Енерджи',   10000, 0.0000, 0.0800, 0.6000, 6.0000, 32.21))
      AS c(sector, ticker, name, shares, growth, vol, payout, cps, price) ON true
 JOIN sectors s ON s.game_id = g.id AND s.name = c.sector
 WHERE g.join_code = 'DEMO01';
@@ -131,7 +132,7 @@ WHERE p.id = h.participant_id AND p.bot_type = 'MARKET_MAKER'
 
 -- Борис има отворена поръчка за покупка: парите за нея са запазени.
 INSERT INTO orders (participant_id, company_id, game_id, side, type, limit_price, quantity)
-SELECT p.id, c.id, c.game_id, 'BUY', 'LIMIT', 25.00, 20
+SELECT p.id, c.id, c.game_id, 'BUY', 'LIMIT', 30.00, 20
 FROM participants p
 JOIN users u ON u.id = p.user_id AND u.email = 'boris@miniex.test'
 JOIN companies c ON c.game_id = p.game_id AND c.ticker = 'VOLT';
@@ -149,7 +150,7 @@ SET cash = l.total
 FROM (SELECT participant_id, SUM(amount) AS total FROM ledger_entries GROUP BY participant_id) l
 WHERE l.participant_id = p.id;
 
-UPDATE participants p SET reserved_cash = 20 * 25.00 * 1.0010
+UPDATE participants p SET reserved_cash = 20 * 30.00 * 1.0010
 FROM users u WHERE u.id = p.user_id AND u.email = 'boris@miniex.test';
 
 COMMIT;

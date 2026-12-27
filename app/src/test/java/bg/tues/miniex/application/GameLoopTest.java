@@ -22,6 +22,7 @@ import bg.tues.miniex.engine.PriceBand;
 import bg.tues.miniex.engine.Side;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -172,9 +173,9 @@ class GameLoopTest {
             SectorId sector = new SectorId(1);
             BigDecimal none = BigDecimal.ZERO;
             return new Economy(new SimpleGrowthModel(), 1, 0,
-                    List.of(new Sector(sector, SectorCycle.EXPANSION, none, none, none)),
+                    List.of(new Sector(sector, SectorCycle.EXPANSION, none, none, none, BigDecimal.TEN)),
                     List.of(new Company(COMPANY, sector, none, none, new BigDecimal("0.50"),
-                            new BigDecimal("2.00"), none)),
+                            Collections.nCopies(4, new BigDecimal("2.00")), none)),
                     List.of());
         }
 

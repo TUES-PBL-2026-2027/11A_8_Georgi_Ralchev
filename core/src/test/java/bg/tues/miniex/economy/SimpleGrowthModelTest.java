@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import bg.tues.miniex.engine.CompanyId;
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.SplittableRandom;
 import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
@@ -65,10 +66,11 @@ class SimpleGrowthModelTest {
 
     private static Company company(String lastEps, String volatility) {
         return new Company(new CompanyId(1), new SectorId(1), new BigDecimal("0.03"), new BigDecimal(volatility),
-                BigDecimal.ZERO, new BigDecimal(lastEps), BigDecimal.ZERO);
+                BigDecimal.ZERO, Collections.nCopies(4, new BigDecimal(lastEps)), BigDecimal.ZERO);
     }
 
     private static Sector sector(SectorCycle cycle) {
-        return new Sector(new SectorId(1), cycle, new BigDecimal("0.02"), new BigDecimal("-0.04"), BigDecimal.ZERO);
+        return new Sector(new SectorId(1), cycle, new BigDecimal("0.02"), new BigDecimal("-0.04"), BigDecimal.ZERO,
+                BigDecimal.TEN);
     }
 }
