@@ -26,6 +26,11 @@ public final class MarketView {
         return company;
     }
 
+    /** Цената на последната сделка. */
+    public Money lastPrice() {
+        return exchange.lastPrice(company);
+    }
+
     public Money fairPrice() {
         return fairPrice;
     }
