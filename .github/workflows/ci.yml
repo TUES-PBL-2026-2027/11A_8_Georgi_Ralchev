@@ -1,0 +1,26 @@
+name: CI
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      # Без Docker тестовете с базата се прескачат тихо. Тук това трябва да е грешка.
+      - name: Check Docker
+        run: docker info
+
+      - name: Build and test
+        run: ./mvnw --batch-mode verify
