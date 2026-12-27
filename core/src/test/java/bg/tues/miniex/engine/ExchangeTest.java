@@ -126,6 +126,29 @@ class ExchangeTest {
         assertThat(exchange.lastPrice(COMPANY)).isEqualTo(Money.of("10.00"));
     }
 
+    @Test
+    void sharesWaitingToBeSoldStillEarnDividend() {
+        ParticipantId ani = new ParticipantId(3);
+        exchange.open(new Account(ani, Money.ZERO));
+        exchange.account(ani).addShares(COMPANY, 10);
+        exchange.place(limit(ani, Side.SELL, 4, "11.00"));
+
+        assertThat(exchange.payDividend(COMPANY, new BigDecimal("0.80"))).containsExactlyInAnyOrder(
+                new DividendPayment(ani, COMPANY, Money.of("8.00")),
+                new DividendPayment(SELLER, COMPANY, Money.of("80.00")));
+
+        assertThat(exchange.account(ani).cash()).isEqualTo(Money.of("8.00"));
+        assertThat(seller.cash()).isEqualTo(Money.of("80.00"));
+        assertThat(buyer.cash()).isEqualTo(Money.of("1000.00"));
+    }
+
+    @Test
+    void withoutDividendNobodyIsPaid() {
+        assertThat(exchange.payDividend(COMPANY, BigDecimal.ZERO)).isEmpty();
+        // 100 акции по 0.00004 са под половин стотинка.
+        assertThat(exchange.payDividend(COMPANY, new BigDecimal("0.00004"))).isEmpty();
+    }
+
     private void assertRejected(RejectReason reason, Order order) {
         Money cash = buyer.cash();
         Money reserved = buyer.reservedCash();

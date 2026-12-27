@@ -1,5 +1,7 @@
 package bg.tues.miniex.engine;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -56,6 +58,23 @@ public final class Exchange {
         waitingOrders.remove(id);
         unlock(order, order.remaining());
         return order;
+    }
+
+    /**
+     * Плаща дивидент на всеки, който държи акции. Заключените за продажба също се броят: докато не са продадени,
+     * те са на собственика си.
+     */
+    public List<DividendPayment> payDividend(CompanyId company, BigDecimal perShare) {
+        List<DividendPayment> payments = new ArrayList<>();
+        for (Account account : accounts.values()) {
+            BigDecimal exact = perShare.multiply(BigDecimal.valueOf(account.shares(company)));
+            Money amount = new Money(exact.setScale(2, RoundingMode.HALF_UP));
+            if (amount.isPositive()) {
+                account.deposit(amount);
+                payments.add(new DividendPayment(account.owner(), company, amount));
+            }
+        }
+        return payments;
     }
 
     public Money lastPrice(CompanyId company) {
