@@ -93,6 +93,11 @@ public final class Exchange {
         return account;
     }
 
+    /** Колко акции на тази цена може да плати участникът с незаключените си пари. */
+    public long affordableShares(ParticipantId participant, Money price) {
+        return commission.affordableShares(account(participant).availableCash(), price);
+    }
+
     public OrderBook book(CompanyId company) {
         return engine.book(company);
     }

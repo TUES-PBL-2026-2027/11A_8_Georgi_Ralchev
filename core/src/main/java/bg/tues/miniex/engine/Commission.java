@@ -23,4 +23,10 @@ public record Commission(BigDecimal rate) {
     public Money addTo(Money value) {
         return value.plus(on(value));
     }
+
+    /** Колко акции на тази цена могат да се платят с дадените пари, заедно с комисионата. */
+    public long affordableShares(Money cash, Money price) {
+        BigDecimal priceWithFee = price.amount().multiply(BigDecimal.ONE.add(rate));
+        return cash.amount().divideToIntegralValue(priceWithFee).longValueExact();
+    }
 }
