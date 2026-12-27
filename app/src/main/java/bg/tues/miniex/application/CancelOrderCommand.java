@@ -5,12 +5,12 @@ import bg.tues.miniex.engine.OrderId;
 import bg.tues.miniex.engine.ParticipantId;
 import java.util.List;
 
-public record CancelOrderCommand(ParticipantId participant, OrderId orderId) implements GameCommand {
+public record CancelOrderCommand(ParticipantId participant, OrderId orderId) implements GameCommand<OrderResult> {
 
     @Override
-    public CommandResult execute(GameState state) {
+    public OrderResult execute(GameState state) {
         LimitOrder order = state.exchange().cancel(participant, orderId);
-        return new CommandResult(order, List.of(), List.of(), List.of(),
+        return new OrderResult(order, List.of(), List.of(), List.of(),
                 List.of(state.exchange().account(participant)));
     }
 }

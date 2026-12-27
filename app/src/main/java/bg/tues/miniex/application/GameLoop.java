@@ -28,23 +28,23 @@ public final class GameLoop implements AutoCloseable {
     }
 
     /** Нарежда командата на опашката. Резултатът или отказът идва, когато ѝ дойде редът. */
-    public CompletableFuture<CommandResult> submit(GameCommand command) {
+    public <R extends CommandResult> CompletableFuture<R> submit(GameCommand<R> command) {
         return CompletableFuture.supplyAsync(() -> process(command), queue);
     }
 
-    private CommandResult process(GameCommand command) {
-        CommandResult result = executeAndSave(command);
+    private <R extends CommandResult> R process(GameCommand<R> command) {
+        R result = executeAndSave(command);
         // Събитията тръгват чак след записа: никой не вижда сделка, която не е в базата.
-        result.trades().forEach(trade -> publish(new TradeExecuted(game, trade)));
+        result.events(game).forEach(this::publish);
         return result;
     }
 
-    private CommandResult executeAndSave(GameCommand command) {
+    private <R extends CommandResult> R executeAndSave(GameCommand<R> command) {
         try {
             if (state == null) {
                 state = repository.load(game);
             }
-            CommandResult result = command.execute(state);
+            R result = command.execute(state);
             repository.save(game, result);
             return result;
         } catch (OrderRejectedException rejected) {

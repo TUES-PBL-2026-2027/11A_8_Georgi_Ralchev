@@ -1,8 +1,12 @@
 package bg.tues.miniex.application;
 
-/** Едно желание за промяна в играта, което чака реда си в опашката. */
+/**
+ * Едно желание за промяна в играта, което чака реда си в опашката.
+ *
+ * @param <R> какво връща командата
+ */
 @FunctionalInterface
-public interface GameCommand {
+public interface GameCommand<R extends CommandResult> {
 
-    CommandResult execute(GameState state);
+    R execute(GameState state);
 }

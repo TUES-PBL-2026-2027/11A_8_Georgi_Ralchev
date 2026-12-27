@@ -3,6 +3,12 @@ package bg.tues.miniex.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import bg.tues.miniex.economy.Company;
+import bg.tues.miniex.economy.Economy;
+import bg.tues.miniex.economy.Sector;
+import bg.tues.miniex.economy.SectorCycle;
+import bg.tues.miniex.economy.SectorId;
+import bg.tues.miniex.economy.SimpleGrowthModel;
 import bg.tues.miniex.engine.Account;
 import bg.tues.miniex.engine.Commission;
 import bg.tues.miniex.engine.CompanyId;
@@ -51,7 +57,7 @@ class GameLoopTest {
         loop.submit(sellOneShare()).join();
         CountDownLatch start = new CountDownLatch(1);
 
-        List<CompletableFuture<CommandResult>> clicks = LongStream.rangeClosed(1, BUYERS)
+        List<CompletableFuture<OrderResult>> clicks = LongStream.rangeClosed(1, BUYERS)
                 .mapToObj(ParticipantId::new)
                 .map(buyer -> CompletableFuture.supplyAsync(() -> {
                     awaitQuietly(start);
@@ -59,7 +65,7 @@ class GameLoopTest {
                 }, task -> Thread.ofVirtual().start(task)))
                 .toList();
         start.countDown();
-        List<CommandResult> results = clicks.stream().map(CompletableFuture::join).toList();
+        List<OrderResult> results = clicks.stream().map(CompletableFuture::join).toList();
 
         assertThat(results).filteredOn(result -> !result.trades().isEmpty()).hasSize(1);
         assertThat(repository.accounts).extracting(account -> account.shares(COMPANY))
@@ -70,7 +76,7 @@ class GameLoopTest {
     @Test
     void publishesTradesEvenWhenAnotherListenerFails() {
         loop.submit(sellOneShare()).join();
-        CommandResult result = loop.submit(buyOneShare(new ParticipantId(1))).join();
+        OrderResult result = loop.submit(buyOneShare(new ParticipantId(1))).join();
         loop.close();
 
         assertThat(events).containsExactly(new TradeExecuted(GAME, result.trades().getFirst()));
@@ -94,7 +100,7 @@ class GameLoopTest {
         repository.failNextSave = true;
 
         assertThatThrownBy(() -> loop.submit(sellOneShare()).join()).hasMessageContaining("database is down");
-        CommandResult retried = loop.submit(sellOneShare()).join();
+        OrderResult retried = loop.submit(sellOneShare()).join();
 
         assertThat(repository.loads).isEqualTo(2);
         assertThat(repository.saved).containsExactly(retried);
@@ -105,9 +111,22 @@ class GameLoopTest {
     void cancelledOrderFreesTheShare() {
         OrderId id = loop.submit(sellOneShare()).join().order().id();
 
-        CommandResult result = loop.submit(new CancelOrderCommand(SELLER, id)).join();
+        OrderResult result = loop.submit(new CancelOrderCommand(SELLER, id)).join();
 
         assertThat(result.accounts().getFirst().availableShares(COMPANY)).isEqualTo(1);
+    }
+
+    @Test
+    void newQuarterPaysTheOwnerAndPublishesTheReport() {
+        loop.submit(sellOneShare()).join();
+
+        QuarterResult result = loop.submit(new NextQuarterCommand()).join();
+        loop.close();
+
+        assertThat(result.accounts()).extracting(Account::owner).containsExactly(SELLER);
+        // Печалба 2.00 на акция, от която се раздава половината.
+        assertThat(result.accounts().getFirst().cash()).isEqualTo(Money.of("101.00"));
+        assertThat(events).containsExactly(new QuarterReported(GAME, result.quarter().reports().getFirst()));
     }
 
     private static PlaceOrderCommand sellOneShare() {
@@ -146,7 +165,17 @@ class GameLoopTest {
                     .toList();
             accounts.forEach(exchange::open);
             exchange.account(SELLER).addShares(COMPANY, 1);
-            return new GameState(exchange, () -> new OrderId(lastOrderId.incrementAndGet()));
+            return new GameState(exchange, economy(), () -> new OrderId(lastOrderId.incrementAndGet()));
+        }
+
+        private static Economy economy() {
+            SectorId sector = new SectorId(1);
+            BigDecimal none = BigDecimal.ZERO;
+            return new Economy(new SimpleGrowthModel(), 1, 0,
+                    List.of(new Sector(sector, SectorCycle.EXPANSION, none, none, none)),
+                    List.of(new Company(COMPANY, sector, none, none, new BigDecimal("0.50"),
+                            new BigDecimal("2.00"), none)),
+                    List.of());
         }
 
         @Override

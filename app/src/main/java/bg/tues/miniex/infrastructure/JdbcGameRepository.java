@@ -20,7 +20,9 @@ public final class JdbcGameRepository implements GameRepository {
     @Override
     public GameState load(GameId game) {
         try (Connection connection = dataSource.getConnection()) {
-            return new GameState(new GameReader(connection, game).read(), new JdbcOrderIds(dataSource));
+            GameRows rows = new GameRows(connection, game);
+            return new GameState(new ExchangeReader(rows).read(), new EconomyReader(rows).read(),
+                    new JdbcOrderIds(dataSource));
         } catch (SQLException e) {
             throw new DatabaseException("cannot load game " + game.value(), e);
         }

@@ -1,6 +1,5 @@
 package bg.tues.miniex.infrastructure;
 
-import bg.tues.miniex.application.GameId;
 import bg.tues.miniex.engine.Account;
 import bg.tues.miniex.engine.Commission;
 import bg.tues.miniex.engine.CompanyId;
@@ -11,15 +10,13 @@ import bg.tues.miniex.engine.OrderId;
 import bg.tues.miniex.engine.ParticipantId;
 import bg.tues.miniex.engine.PriceBand;
 import bg.tues.miniex.engine.Side;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
 /** Построява борсата на една игра в паметта от записаното в базата. */
-final class GameReader {
+final class ExchangeReader {
 
-    private static final String GAME = "SELECT commission_rate, price_band FROM games WHERE id = ?";
+    private static final String RULES = "SELECT commission_rate, price_band FROM games WHERE id = ?";
 
     private static final String LAST_PRICES = "SELECT company_id, price FROM v_last_price WHERE game_id = ?";
 
@@ -37,47 +34,36 @@ final class GameReader {
             ORDER BY id
             """;
 
-    private final Connection connection;
-    private final GameId game;
+    private final GameRows rows;
 
-    GameReader(Connection connection, GameId game) {
-        this.connection = connection;
-        this.game = game;
+    ExchangeReader(GameRows rows) {
+        this.rows = rows;
     }
 
     Exchange read() throws SQLException {
-        Exchange exchange = readRules();
-        forEachRow(LAST_PRICES, row -> exchange.list(company(row), new Money(row.getBigDecimal("price"))));
-        forEachRow(PARTICIPANTS, row -> exchange.open(
-                new Account(new ParticipantId(row.getLong("id")), new Money(row.getBigDecimal("cash")))));
-        forEachRow(HOLDINGS, row -> exchange.account(participant(row))
-                .addShares(company(row), row.getLong("quantity")));
-        forEachRow(WAITING_ORDERS, row -> exchange.restore(waitingOrder(row)));
+        Exchange exchange = rows.game(RULES, row -> new Exchange(
+                new Commission(row.getBigDecimal("commission_rate")), new PriceBand(row.getBigDecimal("price_band"))));
+        for (LastPrice last : rows.list(LAST_PRICES, ExchangeReader::lastPrice)) {
+            exchange.list(last.company(), last.price());
+        }
+        rows.list(PARTICIPANTS, ExchangeReader::account).forEach(exchange::open);
+        for (Shares shares : rows.list(HOLDINGS, ExchangeReader::shares)) {
+            exchange.account(shares.owner()).addShares(shares.company(), shares.quantity());
+        }
+        rows.list(WAITING_ORDERS, ExchangeReader::waitingOrder).forEach(exchange::restore);
         return exchange;
     }
 
-    private Exchange readRules() throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(GAME)) {
-            statement.setLong(1, game.value());
-            try (ResultSet row = statement.executeQuery()) {
-                if (!row.next()) {
-                    throw new IllegalArgumentException("no game " + game.value());
-                }
-                return new Exchange(new Commission(row.getBigDecimal("commission_rate")),
-                        new PriceBand(row.getBigDecimal("price_band")));
-            }
-        }
+    private static LastPrice lastPrice(ResultSet row) throws SQLException {
+        return new LastPrice(company(row), new Money(row.getBigDecimal("price")));
     }
 
-    private void forEachRow(String sql, RowConsumer consumer) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, game.value());
-            try (ResultSet row = statement.executeQuery()) {
-                while (row.next()) {
-                    consumer.accept(row);
-                }
-            }
-        }
+    private static Account account(ResultSet row) throws SQLException {
+        return new Account(new ParticipantId(row.getLong("id")), new Money(row.getBigDecimal("cash")));
+    }
+
+    private static Shares shares(ResultSet row) throws SQLException {
+        return new Shares(participant(row), company(row), row.getLong("quantity"));
     }
 
     private static LimitOrder waitingOrder(ResultSet row) throws SQLException {
@@ -99,9 +85,9 @@ final class GameReader {
         return new CompanyId(row.getLong("company_id"));
     }
 
-    @FunctionalInterface
-    private interface RowConsumer {
+    private record LastPrice(CompanyId company, Money price) {
+    }
 
-        void accept(ResultSet row) throws SQLException;
+    private record Shares(ParticipantId owner, CompanyId company, long quantity) {
     }
 }

@@ -9,14 +9,14 @@ import bg.tues.miniex.engine.ParticipantId;
 import java.util.List;
 import java.util.stream.Stream;
 
-public record PlaceOrderCommand(ParticipantId participant, OrderRequest request) implements GameCommand {
+public record PlaceOrderCommand(ParticipantId participant, OrderRequest request) implements GameCommand<OrderResult> {
 
     @Override
-    public CommandResult execute(GameState state) {
+    public OrderResult execute(GameState state) {
         Exchange exchange = state.exchange();
         // Номерът се взима тук, в нишката на играта, затова редът на номерата е редът на изпълнение.
         OrderExecution execution = exchange.place(request.toOrder(state.orderIds().next(), participant));
-        return new CommandResult(execution.order(), execution.matchedOrders(), execution.trades(),
+        return new OrderResult(execution.order(), execution.matchedOrders(), execution.trades(),
                 execution.cashMovements(), changedAccounts(exchange, execution));
     }
 

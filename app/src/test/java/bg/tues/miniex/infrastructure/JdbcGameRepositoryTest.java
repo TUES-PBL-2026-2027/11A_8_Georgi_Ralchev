@@ -5,10 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import bg.tues.miniex.application.CancelOrderCommand;
-import bg.tues.miniex.application.CommandResult;
 import bg.tues.miniex.application.GameId;
 import bg.tues.miniex.application.GameLoop;
+import bg.tues.miniex.application.NextQuarterCommand;
+import bg.tues.miniex.application.OrderResult;
 import bg.tues.miniex.application.PlaceOrderCommand;
+import bg.tues.miniex.application.QuarterResult;
+import bg.tues.miniex.economy.Quarter;
 import bg.tues.miniex.engine.Account;
 import bg.tues.miniex.engine.CompanyId;
 import bg.tues.miniex.engine.Exchange;
@@ -89,7 +92,7 @@ class JdbcGameRepositoryTest {
     void tradeSurvivesARestart() {
         Money cashBefore = afterRestart().account(ana).cash();
 
-        CommandResult result = place(ana, OrderRequest.limit(nova, Side.BUY, 25, Money.of("49.00")));
+        OrderResult result = place(ana, OrderRequest.limit(nova, Side.BUY, 25, Money.of("49.00")));
 
         assertThat(result.trades()).extracting("price", "quantity")
                 .containsExactly(tuple(Money.of("48.50"), 25L));
@@ -120,7 +123,7 @@ class JdbcGameRepositoryTest {
 
     @Test
     void partlyFilledOrderKeepsWaitingAfterARestart() {
-        CommandResult placed = place(ana, OrderRequest.limit(nova, Side.BUY, 50, Money.of("48.50")));
+        OrderResult placed = place(ana, OrderRequest.limit(nova, Side.BUY, 50, Money.of("48.50")));
         restartServer();
 
         Account account = afterRestart().account(ana);
@@ -148,10 +151,7 @@ class JdbcGameRepositoryTest {
         }
 
         assertThat(number("SELECT count(*) FROM trades").intValue()).isGreaterThan(30);
-        assertThat(number("""
-                SELECT count(*) FROM participants p
-                WHERE p.cash <> (SELECT sum(amount) FROM ledger_entries l WHERE l.participant_id = p.id)
-                """)).isEqualByComparingTo(BigDecimal.ZERO);
+        assertCashMatchesLedger();
         Exchange restarted = afterRestart();
         for (ParticipantId trader : traders) {
             assertThat(restarted.account(trader).reservedCash().amount()).isEqualByComparingTo(
@@ -163,12 +163,60 @@ class JdbcGameRepositoryTest {
     }
 
     @Test
+    void quarterIsStoredWithItsReportsAndDividends() throws SQLException {
+        Money cashBefore = afterRestart().account(ana).cash();
+
+        QuarterResult result = loop.submit(new NextQuarterCommand()).join();
+
+        assertThat(number("SELECT current_quarter FROM games")).isEqualByComparingTo("2");
+        assertThat(number("SELECT count(*) FROM quarter_reports WHERE quarter_no = 2")).isEqualByComparingTo("3");
+        // Ана има 10 акции NOVA и нищо друго.
+        Money dividend = new Money(number("""
+                SELECT round(10 * dividend_per_share, 2) FROM quarter_reports
+                WHERE quarter_no = 2 AND company_id = """ + nova.value()));
+        assertThat(dividend.isPositive()).isTrue();
+        assertThat(result.dividends()).filteredOn(payment -> payment.participant().equals(ana))
+                .extracting("amount").containsExactly(dividend);
+        assertThat(afterRestart().account(ana).cash()).isEqualTo(cashBefore.plus(dividend));
+        assertCashMatchesLedger();
+    }
+
+    @Test
+    void restartDoesNotChangeTheNextQuarters() {
+        for (int i = 0; i < 5; i++) {
+            Quarter fromDatabase = new JdbcGameRepository(dataSource).load(game).economy().nextQuarter();
+
+            Quarter fromMemory = loop.submit(new NextQuarterCommand()).join().quarter();
+
+            assertThat(fromMemory).usingRecursiveComparison()
+                    .withComparatorForType(BigDecimal::compareTo, BigDecimal.class).isEqualTo(fromDatabase);
+        }
+    }
+
+    @Test
+    void powerCutDuringTheReportsLeavesTheOldQuarter() throws SQLException {
+        String before = snapshot();
+        execute("""
+                CREATE FUNCTION power_cut() RETURNS trigger LANGUAGE plpgsql AS
+                $$ BEGIN RAISE EXCEPTION 'power cut'; END $$""");
+        // Парите на участниците се записват последни: отчетите и дивидентите вече са изпратени към базата.
+        execute("CREATE TRIGGER cut BEFORE UPDATE ON participants FOR EACH ROW EXECUTE FUNCTION power_cut()");
+
+        assertThatThrownBy(() -> loop.submit(new NextQuarterCommand()).join())
+                .hasStackTraceContaining("power cut");
+        assertThat(snapshot()).isEqualTo(before);
+
+        execute("DROP TRIGGER cut ON participants");
+        assertThat(loop.submit(new NextQuarterCommand()).join().quarter().number()).isEqualTo(2);
+    }
+
+    @Test
     void unknownGameIsAnError() {
         assertThatThrownBy(() -> new JdbcGameRepository(dataSource).load(new GameId(999)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    private CommandResult place(ParticipantId participant, OrderRequest request) {
+    private OrderResult place(ParticipantId participant, OrderRequest request) {
         return loop.submit(new PlaceOrderCommand(participant, request)).join();
     }
 
@@ -205,9 +253,20 @@ class JdbcGameRepositoryTest {
         return new JdbcGameRepository(dataSource).load(game).exchange();
     }
 
+    private void assertCashMatchesLedger() throws SQLException {
+        assertThat(number("""
+                SELECT count(*) FROM participants p
+                WHERE p.cash <> (SELECT sum(amount) FROM ledger_entries l WHERE l.participant_id = p.id)
+                """)).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
     private String snapshot() throws SQLException {
         return text("""
                 SELECT concat_ws(E'\\n',
+                    (SELECT string_agg(g::text, ';' ORDER BY id) FROM games g),
+                    (SELECT string_agg(s::text, ';' ORDER BY id) FROM sectors s),
+                    (SELECT string_agg(c::text, ';' ORDER BY id) FROM companies c),
+                    (SELECT string_agg(q::text, ';' ORDER BY id) FROM quarter_reports q),
                     (SELECT string_agg(o::text, ';' ORDER BY id) FROM orders o),
                     (SELECT string_agg(t::text, ';' ORDER BY id) FROM trades t),
                     (SELECT string_agg(l::text, ';' ORDER BY id) FROM ledger_entries l),

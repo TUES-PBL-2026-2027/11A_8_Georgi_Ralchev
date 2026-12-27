@@ -2,6 +2,8 @@ package bg.tues.miniex.infrastructure;
 
 import bg.tues.miniex.application.CommandResult;
 import bg.tues.miniex.application.GameId;
+import bg.tues.miniex.application.OrderResult;
+import bg.tues.miniex.application.QuarterResult;
 import bg.tues.miniex.engine.Account;
 import bg.tues.miniex.engine.CashMovement;
 import bg.tues.miniex.engine.CompanyId;
@@ -61,6 +63,20 @@ final class ResultWriter {
     }
 
     void write(CommandResult result) throws SQLException {
+        switch (result) {
+            case OrderResult order -> writeOrder(order);
+            case QuarterResult quarter -> writeQuarter(quarter);
+        }
+    }
+
+    private void writeQuarter(QuarterResult result) throws SQLException {
+        new QuarterWriter(connection, game).write(result);
+        for (Account account : result.accounts()) {
+            updateCash(account);
+        }
+    }
+
+    private void writeOrder(OrderResult result) throws SQLException {
         saveOrder(result.order());
         for (Order order : result.matchedOrders()) {
             saveOrder(order);
