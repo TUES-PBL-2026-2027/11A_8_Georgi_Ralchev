@@ -1,5 +1,6 @@
 package bg.tues.miniex.infrastructure;
 
+import bg.tues.miniex.application.BotRoundResult;
 import bg.tues.miniex.application.CommandResult;
 import bg.tues.miniex.application.GameId;
 import bg.tues.miniex.application.OrderResult;
@@ -66,6 +67,29 @@ final class ResultWriter {
         switch (result) {
             case OrderResult order -> writeOrder(order);
             case QuarterResult quarter -> writeQuarter(quarter);
+            case BotRoundResult round -> writeBotRound(round);
+        }
+    }
+
+    private void writeBotRound(BotRoundResult round) throws SQLException {
+        for (OrderResult withdrawn : round.withdrawn()) {
+            // Ботовете сменят офертите си през секунди. Ако пазим и неизпълнените, те ще напълнят таблицата.
+            if (withdrawn.order().filled() == 0) {
+                deleteOrder(withdrawn.order());
+                saveAccounts(withdrawn);
+            } else {
+                writeOrder(withdrawn);
+            }
+        }
+        for (OrderResult placed : round.placed()) {
+            writeOrder(placed);
+        }
+    }
+
+    private void deleteOrder(Order order) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("DELETE FROM orders WHERE id = ?")) {
+            statement.setLong(1, order.id().value());
+            statement.executeUpdate();
         }
     }
 
@@ -83,6 +107,10 @@ final class ResultWriter {
         }
         Map<Trade, Long> tradeIds = insertTrades(result.trades());
         insertMovements(result.cashMovements(), tradeIds);
+        saveAccounts(result);
+    }
+
+    private void saveAccounts(OrderResult result) throws SQLException {
         for (Account account : result.accounts()) {
             updateCash(account);
             saveHolding(account, result.order().company());

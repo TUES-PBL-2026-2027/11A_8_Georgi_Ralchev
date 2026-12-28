@@ -38,6 +38,10 @@ public final class Economy {
         return quarter;
     }
 
+    public List<CompanyId> companyIds() {
+        return companies.stream().map(Company::id).toList();
+    }
+
     /** Справедливата цена според отчетите, излезли досега. Сменя се само с нов отчет, а не от търговията. */
     public Money fairPrice(CompanyId id) {
         Company company = find(companies, candidate -> candidate.id().equals(id));

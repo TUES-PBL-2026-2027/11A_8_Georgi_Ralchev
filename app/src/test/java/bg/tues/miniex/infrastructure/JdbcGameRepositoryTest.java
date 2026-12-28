@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import bg.tues.miniex.application.BotRoundCommand;
 import bg.tues.miniex.application.CancelOrderCommand;
 import bg.tues.miniex.application.GameId;
 import bg.tues.miniex.application.GameLoop;
@@ -239,6 +240,29 @@ class JdbcGameRepositoryTest {
 
         execute("DROP TRIGGER cut ON participants");
         assertThat(loop.submit(new NextQuarterCommand()).join().quarter().number()).isEqualTo(2);
+    }
+
+    @Test
+    void botsTradeAloneAndTheDatabaseFollows() throws SQLException {
+        long tradesBefore = number("SELECT count(*) FROM trades").longValue();
+
+        for (int i = 0; i < 40; i++) {
+            loop.submit(new BotRoundCommand()).join();
+        }
+
+        assertThat(number("SELECT count(*) FROM trades").longValue()).isGreaterThan(tradesBefore + 20);
+        // Нито една акция не се е появила или изчезнала.
+        assertThat(number("""
+                SELECT count(*) FROM companies c
+                WHERE c.shares_outstanding <> (SELECT sum(quantity) FROM holdings h WHERE h.company_id = c.id)
+                """)).isEqualByComparingTo("0");
+        assertThat(number("SELECT count(*) FROM orders WHERE status = 'CANCELLED' AND filled_quantity = 0"))
+                .isEqualByComparingTo("0");
+        assertCashMatchesLedger();
+        Exchange restarted = afterRestart();
+        assertThat(restarted.account(marketMaker).reservedCash().amount()).isEqualByComparingTo(
+                number("SELECT reserved_cash FROM participants WHERE id = " + marketMaker.value()));
+        assertThat(restarted.waitingOrders(marketMaker)).hasSizeBetween(3, 6);
     }
 
     @Test

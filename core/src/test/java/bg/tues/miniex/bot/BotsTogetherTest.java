@@ -79,21 +79,19 @@ class BotsTogetherTest {
     }
 
     private void openMaker() {
-        open(new MarketMakerStrategy(new BigDecimal("0.01"), 20, 4000, 1000, new BigDecimal("0.05")),
-                "150000.00", 4000);
+        open(BotType.MARKET_MAKER.strategy(new SplittableRandom()), "150000.00", 4000);
     }
 
-    /** Порцията му е по-голяма от тази на другите, иначе те биха изяли офертата му и биха минали през нея. */
     private void openValue() {
-        open(new ValueStrategy(new BigDecimal("0.10"), 50), "150000.00", 5000);
+        open(BotType.VALUE.strategy(new SplittableRandom()), "150000.00", 5000);
     }
 
     private void openTrend() {
-        open(new TrendStrategy(new BigDecimal("0.02"), 10), "20000.00", 500);
+        open(BotType.TREND.strategy(new SplittableRandom()), "20000.00", 500);
     }
 
     private void openNoise(long seed) {
-        open(new NoiseStrategy(new SplittableRandom(seed), new BigDecimal("0.01"), 10), "20000.00", 500);
+        open(BotType.NOISE.strategy(new SplittableRandom(seed)), "20000.00", 500);
     }
 
     private void open(BotStrategy bot, String cash, long shares) {

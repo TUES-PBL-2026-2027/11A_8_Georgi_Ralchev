@@ -166,7 +166,7 @@ class GameLoopTest {
                     .toList();
             accounts.forEach(exchange::open);
             exchange.account(SELLER).addShares(COMPANY, 1);
-            return new GameState(exchange, economy(), () -> new OrderId(lastOrderId.incrementAndGet()));
+            return new GameState(exchange, economy(), List.of(), () -> new OrderId(lastOrderId.incrementAndGet()));
         }
 
         private static Economy economy() {

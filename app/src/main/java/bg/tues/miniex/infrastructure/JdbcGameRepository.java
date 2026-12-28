@@ -22,7 +22,7 @@ public final class JdbcGameRepository implements GameRepository {
         try (Connection connection = dataSource.getConnection()) {
             GameRows rows = new GameRows(connection, game);
             return new GameState(new ExchangeReader(rows).read(), new EconomyReader(rows).read(),
-                    new JdbcOrderIds(dataSource));
+                    new BotReader(rows).read(), new JdbcOrderIds(dataSource));
         } catch (SQLException e) {
             throw new DatabaseException("cannot load game " + game.value(), e);
         }

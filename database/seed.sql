@@ -63,25 +63,31 @@ SELECT g.id, 'SECTOR', s.id, NULL, 'Поевтиняване на тока', -0.
 FROM games g JOIN sectors s ON s.game_id = g.id AND s.name = 'Енергетика'
 WHERE g.join_code = 'DEMO01';
 
--- Участници: двама души и два бота, всеки с начални пари.
+-- Участници: двама души с началните пари на играта и четири бота. Ботовете движат целия пазар, затова имат повече.
 INSERT INTO participants (game_id, user_id, cash)
 SELECT g.id, u.id, g.starting_cash
 FROM games g JOIN users u ON u.email IN ('ana@miniex.test', 'boris@miniex.test')
 WHERE g.join_code = 'DEMO01';
 
 INSERT INTO participants (game_id, bot_type, bot_name, cash)
-SELECT g.id, b.type::bot_type, b.name, g.starting_cash
-FROM games g, (VALUES ('MARKET_MAKER', 'Маркет мейкър'), ('VALUE', 'Стойностен бот')) AS b(type, name)
+SELECT g.id, b.type::bot_type, b.name, b.cash
+FROM games g,
+     (VALUES ('MARKET_MAKER', 'Маркет мейкър',  450000.00),
+             ('VALUE',        'Стойностен бот', 450000.00),
+             ('TREND',        'Тренд бот',       60000.00),
+             ('NOISE',        'Случаен бот',     60000.00)) AS b(type, name, cash)
 WHERE g.join_code = 'DEMO01';
 
 INSERT INTO ledger_entries (participant_id, amount, reason)
 SELECT id, cash, 'INITIAL_DEPOSIT' FROM participants;
 
--- В началото всички акции са у ботовете, по равно.
+-- В началото всички акции са у ботовете.
 INSERT INTO holdings (participant_id, company_id, game_id, quantity)
-SELECT p.id, c.id, c.game_id, c.shares_outstanding / 2
-FROM participants p JOIN companies c ON c.game_id = p.game_id
-WHERE p.bot_type IS NOT NULL;
+SELECT p.id, c.id, c.game_id, c.shares_outstanding * s.percent / 100
+FROM participants p
+JOIN (VALUES ('MARKET_MAKER', 40), ('VALUE', 50), ('TREND', 5), ('NOISE', 5)) AS s(type, percent)
+     ON s.type::bot_type = p.bot_type
+JOIN companies c ON c.game_id = p.game_id;
 
 -- Една изиграна сделка: Ана купува 10 NOVA от маркет мейкъра по 48.50.
 INSERT INTO orders (participant_id, company_id, game_id, side, type, limit_price, quantity, filled_quantity, status)

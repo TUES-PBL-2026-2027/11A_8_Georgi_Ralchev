@@ -3,6 +3,7 @@ package bg.tues.miniex.engine;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,14 @@ public final class Exchange {
         waitingOrders.remove(id);
         unlock(order, order.remaining());
         return order;
+    }
+
+    /** Чакащите поръчки на участника във всички компании, първо най-старата. */
+    public List<LimitOrder> waitingOrders(ParticipantId participant) {
+        return waitingOrders.values().stream()
+                .filter(order -> order.participant().equals(participant))
+                .sorted(Comparator.comparingLong(order -> order.id().value()))
+                .toList();
     }
 
     /**
