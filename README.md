@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Планиране | [docs/Phase1-Plan.pdf](docs/Phase1-Plan.pdf) | |
 | Моделиране на базата | [docs/Phase1-Database.pdf](docs/Phase1-Database.pdf) | [database/](database/) |
-| Backend: борсата и записът в базата | този файл | [core/](core/), [app/](app/) |
+| Backend: борсата, икономиката, ботовете, базата и API | този файл | [core/](core/), [app/](app/) |
 
 Проектът е общ по **ООП**, **Бази данни**, **Виртуализация и облачни технологии** и **Разработка на софтуер**.
 
@@ -59,9 +59,14 @@ Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CS
 | Команди в една опашка за всяка игра (`GameLoop`) | ✅ |
 | Запис в PostgreSQL в една транзакция на команда и зареждане след рестарт | ✅ |
 | Тримесечия: очаквана и реална печалба, изненада, подем и рецесия, събития, дивиденти | ✅ |
-| Справедлива цена и правилата на четирите бота: маркет мейкър, стойност, тренд, случаен | ✅ |
+| Четири бота, които търгуват сами през няколко секунди: маркет мейкър, стойност, тренд, случаен | ✅ |
+| Събития, пуснати от администратора | ✅ |
+| Регистрация и вход: BCrypt за паролите, сесия в `HttpOnly` бисквитка | ✅ |
+| Създаване на игра от готов шаблон и влизане с код | ✅ |
+| Портфейл с печалба и загуба, класация, свещи | ✅ |
+| REST API | ✅ |
 | Тестове в GitHub Actions при всеки push | ✅ |
-| Автоматична търговия на ботовете, пускане на събития от администратора, вход, REST и WebSocket, сайт, Flyway, доставка и Kubernetes | предстои |
+| Сайт, WebSocket, случайни събития от модела, Flyway, доставка и Kubernetes | предстои |
 
 ## Промени спрямо плана
 
@@ -75,6 +80,8 @@ Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CS
 | Маркет мейкърът предлага около средната цена | около цената на последната сделка | средната може да се нагласи с една крайна оферта в празна книга, а последната сделка е истинска |
 | Ботът за стойност действа, щом цената излезе на 10% от справедливата | офертите му чакат предварително на тези 10% | в симулация ботът за тренд вдигаше цената от 33 на над 400: другият винаги реагираше със закъснение |
 | – | никой не може да търгува със себе си | иначе един участник може сам да нагласи цената |
+| Администраторът задава компании, комисиона и брой ботове | готов шаблон с 6 компании и 4 бота; избират се име, начални пари и seed | първо да работи цялата игра; останалото е само още полета в заявката |
+| В класацията са всички | само хората | ботовете започват с почти целия пазар и биха заели първите места |
 | Flyway миграции | засега направо `database/schema.sql` | схемата още не се е променяла; Flyway влиза с първата промяна по нея |
 
 Всяка игра живее в паметта на един процес. Затова в Kubernetes приложението ще върви в едно копие, а при обновяване старото ще спира, преди да тръгне новото.
@@ -86,12 +93,33 @@ Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CS
 | [`engine`](core/src/main/java/bg/tues/miniex/engine) | правилата на борсата; чиста Java, без външни библиотеки |
 | [`economy`](core/src/main/java/bg/tues/miniex/economy) | тримесечията: печалби, сектори, събития; също чиста Java |
 | [`bot`](core/src/main/java/bg/tues/miniex/bot) | как решава всеки вид бот; също чиста Java |
-| [`application`](app/src/main/java/bg/tues/miniex/application) | команди, опашка, събития и интерфейсът `GameRepository` |
-| [`infrastructure`](app/src/main/java/bg/tues/miniex/infrastructure) | `JdbcGameRepository`: SQL и транзакции |
+| [`application`](app/src/main/java/bg/tues/miniex/application) | какво може да се прави с игрите: вход, команди, опашка, портфейл; интерфейсите към базата |
+| [`infrastructure`](app/src/main/java/bg/tues/miniex/infrastructure) | имплементациите на тези интерфейси: SQL, транзакции, BCrypt |
+| [`web`](app/src/main/java/bg/tues/miniex/web) | HTTP пътищата и превръщането в JSON; `Server` сглобява всичко |
 
 Пътят на една поръчка: `PlaceOrderCommand` → `GameLoop` (чака реда си) → `Exchange` (проверка, сдвояване, сметки) → `JdbcGameRepository` (запис) → събитие `TradeExecuted`.
 
 Новото тримесечие минава по същия път: `NextQuarterCommand` → `GameLoop` → `Economy` (отчети) → `Exchange` (дивиденти) → `JdbcGameRepository` → събития `QuarterReported`. Случайните числа зависят само от играта и номера на тримесечието, затова рестарт на сървъра не променя бъдещето.
+
+Ботовете също минават оттам: `BotScheduler` нарежда `BotRoundCommand` в опашката на всяка игра, затова ход на бот и поръчка на човек никога не се изпълняват едновременно.
+
+## API
+
+Заявките и отговорите са JSON. Без вход се отговаря с `401`, без право с `403`, при грешен вход с `400`, а когато борсата откаже поръчка, с `422` и причината.
+
+| Метод и път | Какво прави |
+| --- | --- |
+| `POST /api/auth/register`, `/login`, `/logout` | регистрация, вход, изход |
+| `GET`, `POST /api/games` | моите игри; нова игра: `name`, `startingCash`, `seed` по желание |
+| `POST /api/games/join` | влизане с `code` |
+| `GET /api/games/{id}/companies` | компаниите с последна цена и P/E |
+| `GET /api/games/{id}/companies/{company}` | профил и всички отчети |
+| `GET .../companies/{company}/book`, `/candles?minutes=1` | книга с поръчки; свещи за графиката |
+| `POST /api/games/{id}/orders` | `companyId`, `side`, `quantity` и `limitPrice`; без `limitPrice` е market |
+| `GET /api/games/{id}/orders?status=open`, `DELETE .../orders/{order}` | моите поръчки; отмяна |
+| `GET /api/games/{id}/portfolio`, `/leaderboard` | портфейл; класация |
+| `POST /api/games/{id}/quarters/next` | следващо тримесечие, само за администратора |
+| `POST /api/games/{id}/events` | събитие: `title`, `target` (`MARKET`, `SECTOR`, `COMPANY`), `targetId`, `effect`, `duration` |
 
 ## Пускане
 
@@ -103,12 +131,36 @@ Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CS
 .\mvnw.cmd test
 ```
 
-**Демо:** Ана купува 10 акции NOVA в примерната игра, компаниите обявяват ново тримесечие и накрая играта се зарежда наново от базата.
+**Сървър** на http://localhost:8080. Спира се с Ctrl+C, а игрите остават в базата.
 
 ```powershell
 docker compose -f deploy/docker-compose.yml up -d --wait
 .\mvnw.cmd -q install -DskipTests
 .\mvnw.cmd -q -pl app exec:java
+```
+
+Проба от друг терминал: регистрация, нова игра, влизане в нея и цените на компаниите.
+
+```powershell
+$api = "http://localhost:8080/api"
+$json = "application/json"
+Invoke-RestMethod "$api/auth/register" -Method Post -ContentType $json -SessionVariable me -Body '{"email":"me@test.bg","password":"test-pass-1","displayName":"Me"}'
+$game = Invoke-RestMethod "$api/games" -Method Post -ContentType $json -WebSession $me -Body '{"name":"My game","startingCash":10000}'
+Invoke-RestMethod "$api/games/join" -Method Post -ContentType $json -WebSession $me -Body "{`"code`":`"$($game.joinCode)`"}"
+Invoke-RestMethod "$api/games/$($game.id)/companies" -WebSession $me | Format-Table ticker, lastPrice, priceToEarnings
+```
+
+| Променлива на средата | По подразбиране | Значение |
+| --- | --- | --- |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | базата от `deploy/docker-compose.yml` | връзката с PostgreSQL |
+| `PORT` | `8080` | порт на сървъра |
+| `BOT_PAUSE_SECONDS` | `3` | пауза между ходовете на ботовете |
+| `SECURE_COOKIE` | `false` | `true`, когато сайтът е зад HTTPS |
+
+**Демо в конзолата:** Ана купува 10 акции NOVA в примерната игра, компаниите обявяват ново тримесечие и играта се зарежда наново от базата. Сървърът трябва да е спрян.
+
+```powershell
+.\mvnw.cmd -q -pl app exec:java "-Dexec.mainClass=bg.tues.miniex.Demo"
 ```
 
 Спиране и изтриване на примерната база:

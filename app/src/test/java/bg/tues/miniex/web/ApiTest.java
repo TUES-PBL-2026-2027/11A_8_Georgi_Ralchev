@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import bg.tues.miniex.infrastructure.DatabaseTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
 import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -80,8 +81,9 @@ class ApiTest extends DatabaseTest {
 
     @Test
     void adminAnnouncesAnEventAndTheNextReportFeelsIt() throws Exception {
-        teacher.post(game + "/events",
+        JsonNode event = teacher.post(game + "/events",
                 "{'title':'Скандал','target':'COMPANY','targetId':" + nova + ",'effect':-0.9,'duration':1}", 201);
+        assertThat(event.get("title").asText()).isEqualTo("Скандал");
 
         JsonNode quarter = teacher.post(game + "/quarters/next", "", 200);
 
@@ -144,8 +146,8 @@ class ApiTest extends DatabaseTest {
         throw new AssertionError("the bots never offered anything");
     }
 
-    private static java.math.BigDecimal dec(String value) {
-        return new java.math.BigDecimal(value);
+    private static BigDecimal dec(String value) {
+        return new BigDecimal(value);
     }
 
     private final class Browser {
