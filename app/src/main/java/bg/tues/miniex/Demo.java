@@ -14,6 +14,7 @@ import bg.tues.miniex.engine.Money;
 import bg.tues.miniex.engine.OrderRequest;
 import bg.tues.miniex.engine.ParticipantId;
 import bg.tues.miniex.engine.Side;
+import bg.tues.miniex.infrastructure.DataSources;
 import bg.tues.miniex.infrastructure.JdbcGameRepository;
 import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
@@ -33,7 +34,7 @@ public final class Demo {
     }
 
     public static void main(String[] args) throws SQLException {
-        try (HikariDataSource dataSource = connect(System.getenv())) {
+        try (HikariDataSource dataSource = DataSources.from(System.getenv())) {
             GameId game = new GameId(findId(dataSource, "SELECT id FROM games WHERE join_code = ?", "DEMO01"));
             CompanyId company = new CompanyId(
                     findId(dataSource, "SELECT id FROM companies WHERE ticker = ?", TICKER));
@@ -60,15 +61,6 @@ public final class Demo {
             }
             print("After a restart", repository.load(game).exchange(), buyer, company);
         }
-    }
-
-    private static HikariDataSource connect(Map<String, String> environment) {
-        HikariDataSource dataSource = new HikariDataSource();
-        dataSource.setJdbcUrl(environment.getOrDefault("DB_URL", "jdbc:postgresql://127.0.0.1:5433/miniex"));
-        dataSource.setUsername(environment.getOrDefault("DB_USER", "postgres"));
-        dataSource.setPassword(environment.getOrDefault("DB_PASSWORD", "postgres"));
-        dataSource.setSchema("miniex");
-        return dataSource;
     }
 
     private static long findId(HikariDataSource dataSource, String sql, String key) throws SQLException {

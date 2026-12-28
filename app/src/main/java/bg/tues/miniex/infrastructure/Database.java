@@ -38,6 +38,22 @@ final class Database {
         }
     }
 
+    /** Няколко заявки, които виждат базата в един и същи миг, дори ботовете да търгуват между тях. */
+    <T> T snapshot(Work<T> work) {
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+            connection.setReadOnly(true);
+            connection.setAutoCommit(false);
+            try {
+                return work.with(new Sql(connection));
+            } finally {
+                connection.rollback();
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("query failed", e);
+        }
+    }
+
     @FunctionalInterface
     interface Work<T> {
 
