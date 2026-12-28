@@ -2,9 +2,13 @@ package bg.tues.miniex.infrastructure;
 
 import bg.tues.miniex.application.BotRoundResult;
 import bg.tues.miniex.application.CommandResult;
+import bg.tues.miniex.application.EventResult;
 import bg.tues.miniex.application.GameId;
+import bg.tues.miniex.application.JoinResult;
 import bg.tues.miniex.application.OrderResult;
 import bg.tues.miniex.application.QuarterResult;
+import bg.tues.miniex.economy.EconomicEvent;
+import bg.tues.miniex.economy.EventTarget;
 import bg.tues.miniex.engine.Account;
 import bg.tues.miniex.engine.CashMovement;
 import bg.tues.miniex.engine.CompanyId;
@@ -55,6 +59,20 @@ final class ResultWriter {
             SET quantity = EXCLUDED.quantity, reserved_quantity = EXCLUDED.reserved_quantity
             """;
 
+    private static final String INSERT_EVENT = """
+            INSERT INTO economic_events (game_id, target, sector_id, company_id, title, effect, start_quarter,
+                                         duration_quarters, triggered_by)
+            VALUES (?, ?::event_target, ?, ?, ?, ?, ?, ?, ?)
+            """;
+
+    private static final String INSERT_PLAYER = """
+            INSERT INTO participants (id, game_id, user_id, cash) OVERRIDING SYSTEM VALUE VALUES (?, ?, ?, ?)
+            """;
+
+    private static final String INSERT_DEPOSIT = """
+            INSERT INTO ledger_entries (participant_id, amount, reason) VALUES (?, ?, 'INITIAL_DEPOSIT')
+            """;
+
     private final Connection connection;
     private final GameId game;
 
@@ -68,7 +86,29 @@ final class ResultWriter {
             case OrderResult order -> writeOrder(order);
             case QuarterResult quarter -> writeQuarter(quarter);
             case BotRoundResult round -> writeBotRound(round);
+            case EventResult event -> writeEvent(event);
+            case JoinResult join -> writeJoin(join);
         }
+    }
+
+    private void writeEvent(EventResult result) throws SQLException {
+        EconomicEvent event = result.event();
+        Long sector = event.target() instanceof EventTarget.OneSector one ? one.sector().value() : null;
+        Long company = event.target() instanceof EventTarget.OneCompany one ? one.id().value() : null;
+        String target = switch (event.target()) {
+            case EventTarget.WholeMarket all -> "MARKET";
+            case EventTarget.OneSector one -> "SECTOR";
+            case EventTarget.OneCompany one -> "COMPANY";
+        };
+        new Sql(connection).update(INSERT_EVENT, game.value(), target, sector, company, result.title(),
+                event.effect(), event.startQuarter(), event.durationQuarters(), result.admin().value());
+    }
+
+    private void writeJoin(JoinResult result) throws SQLException {
+        Sql sql = new Sql(connection);
+        BigDecimal cash = result.account().cash().amount();
+        sql.update(INSERT_PLAYER, result.account().owner().value(), game.value(), result.user().value(), cash);
+        sql.update(INSERT_DEPOSIT, result.account().owner().value(), cash);
     }
 
     private void writeBotRound(BotRoundResult round) throws SQLException {

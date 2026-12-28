@@ -15,7 +15,7 @@ public record PlaceOrderCommand(ParticipantId participant, OrderRequest request)
     public OrderResult execute(GameState state) {
         Exchange exchange = state.exchange();
         // Номерът се взима тук, в нишката на играта, затова редът на номерата е редът на изпълнение.
-        OrderExecution execution = exchange.place(request.toOrder(state.orderIds().next(), participant));
+        OrderExecution execution = exchange.place(request.toOrder(state.ids().nextOrder(), participant));
         return new OrderResult(execution.order(), execution.matchedOrders(), execution.trades(),
                 execution.cashMovements(), changedAccounts(exchange, execution));
     }

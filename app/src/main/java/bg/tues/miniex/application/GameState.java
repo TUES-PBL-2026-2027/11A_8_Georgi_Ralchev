@@ -11,12 +11,12 @@ import java.util.List;
  *
  * @param prices цените от последните ходове на ботовете
  */
-public record GameState(Exchange exchange, Economy economy, List<Bot> bots, PriceHistory prices, OrderIds orderIds) {
+public record GameState(Exchange exchange, Economy economy, List<Bot> bots, PriceHistory prices, IdGenerator ids) {
 
     // При ход на 3 секунди това е последната половин минута.
     private static final int REMEMBERED_ROUNDS = 10;
 
-    public GameState(Exchange exchange, Economy economy, List<Bot> bots, OrderIds orderIds) {
-        this(exchange, economy, List.copyOf(bots), new PriceHistory(REMEMBERED_ROUNDS), orderIds);
+    public GameState(Exchange exchange, Economy economy, List<Bot> bots, IdGenerator ids) {
+        this(exchange, economy, List.copyOf(bots), new PriceHistory(REMEMBERED_ROUNDS), ids);
     }
 }

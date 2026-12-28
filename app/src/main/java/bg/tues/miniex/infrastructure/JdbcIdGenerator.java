@@ -1,33 +1,32 @@
 package bg.tues.miniex.infrastructure;
 
-import bg.tues.miniex.application.OrderIds;
+import bg.tues.miniex.application.IdGenerator;
 import bg.tues.miniex.engine.OrderId;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import bg.tues.miniex.engine.ParticipantId;
 import javax.sql.DataSource;
 
-/** Взима номерата от брояча на таблицата orders, затова са различни и между отделните игри. */
-final class JdbcOrderIds implements OrderIds {
+/** Взима номерата от броячите на таблиците, затова са различни и между отделните игри. */
+final class JdbcIdGenerator implements IdGenerator {
 
-    private static final String NEXT_ID = "SELECT nextval(pg_get_serial_sequence('orders', 'id'))";
+    private static final String NEXT_ID = "SELECT nextval(pg_get_serial_sequence(?, 'id'))";
 
-    private final DataSource dataSource;
+    private final Database database;
 
-    JdbcOrderIds(DataSource dataSource) {
-        this.dataSource = dataSource;
+    JdbcIdGenerator(DataSource dataSource) {
+        this.database = new Database(dataSource);
     }
 
     @Override
-    public OrderId next() {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(NEXT_ID);
-             ResultSet row = statement.executeQuery()) {
-            row.next();
-            return new OrderId(row.getLong(1));
-        } catch (SQLException e) {
-            throw new DatabaseException("cannot get an order id", e);
-        }
+    public OrderId nextOrder() {
+        return new OrderId(next("orders"));
+    }
+
+    @Override
+    public ParticipantId nextParticipant() {
+        return new ParticipantId(next("participants"));
+    }
+
+    private long next(String table) {
+        return database.run(sql -> sql.insert(NEXT_ID, table));
     }
 }

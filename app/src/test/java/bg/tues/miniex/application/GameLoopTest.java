@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import bg.tues.miniex.economy.Company;
 import bg.tues.miniex.economy.Economy;
+import bg.tues.miniex.economy.EventTarget;
 import bg.tues.miniex.economy.Sector;
 import bg.tues.miniex.economy.SectorCycle;
 import bg.tues.miniex.economy.SectorId;
@@ -130,6 +131,28 @@ class GameLoopTest {
         assertThat(events).containsExactly(new QuarterReported(GAME, result.quarter().reports().getFirst()));
     }
 
+    @Test
+    void eventIsAnnouncedNowAndFeltInTheNextReport() {
+        loop.submit(new TriggerEventCommand(new UserId(1), " Скандал ", new EventTarget.WholeMarket(),
+                new BigDecimal("-0.50"), 1)).join();
+
+        QuarterResult result = loop.submit(new NextQuarterCommand()).join();
+        loop.close();
+
+        assertThat(events.getFirst()).isInstanceOfSatisfying(EventAnnounced.class,
+                event -> assertThat(event.title()).isEqualTo("Скандал"));
+        assertThat(result.quarter().reports().getFirst().surprise()).isEqualByComparingTo("-0.50");
+    }
+
+    @Test
+    void eventForAnUnknownCompanyIsRefused() {
+        TriggerEventCommand command = new TriggerEventCommand(new UserId(1), "Скандал",
+                new EventTarget.OneCompany(new CompanyId(99)), new BigDecimal("-0.50"), 1);
+
+        assertThatThrownBy(() -> loop.submit(command).join()).hasCauseInstanceOf(RefusedException.class);
+        assertThat(repository.saved).isEmpty();
+    }
+
     private static PlaceOrderCommand sellOneShare() {
         return new PlaceOrderCommand(SELLER, OrderRequest.limit(COMPANY, Side.SELL, 1, Money.of("10.00")));
     }
@@ -149,7 +172,18 @@ class GameLoopTest {
     /** Помни какво е записано и зарежда винаги началото на играта. */
     private static final class FakeRepository implements GameRepository {
 
-        private final AtomicLong lastOrderId = new AtomicLong();
+        private final AtomicLong lastId = new AtomicLong(10_000);
+        private final IdGenerator ids = new IdGenerator() {
+            @Override
+            public OrderId nextOrder() {
+                return new OrderId(lastId.incrementAndGet());
+            }
+
+            @Override
+            public ParticipantId nextParticipant() {
+                return new ParticipantId(lastId.incrementAndGet());
+            }
+        };
         private final List<CommandResult> saved = new ArrayList<>();
         private List<Account> accounts = List.of();
         private int loads;
@@ -166,7 +200,7 @@ class GameLoopTest {
                     .toList();
             accounts.forEach(exchange::open);
             exchange.account(SELLER).addShares(COMPANY, 1);
-            return new GameState(exchange, economy(), List.of(), () -> new OrderId(lastOrderId.incrementAndGet()));
+            return new GameState(exchange, economy(), List.of(), ids);
         }
 
         private static Economy economy() {

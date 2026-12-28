@@ -18,7 +18,7 @@ public final class Economy {
 
     private final EarningsModel model;
     private final long seed;
-    private final List<EconomicEvent> events;
+    private final List<EconomicEvent> events = new ArrayList<>();
     private int quarter;
     private List<Sector> sectors;
     private List<Company> companies;
@@ -31,7 +31,7 @@ public final class Economy {
         this.quarter = quarter;
         this.sectors = List.copyOf(sectors);
         this.companies = List.copyOf(companies);
-        this.events = List.copyOf(events);
+        this.events.addAll(events);
     }
 
     public int quarter() {
@@ -40,6 +40,15 @@ public final class Economy {
 
     public List<CompanyId> companyIds() {
         return companies.stream().map(Company::id).toList();
+    }
+
+    /** Засяга ли събитието поне една компания от тази икономика. */
+    public boolean concerns(EventTarget target) {
+        return companies.stream().anyMatch(target::includes);
+    }
+
+    public void add(EconomicEvent event) {
+        events.add(event);
     }
 
     /** Справедливата цена според отчетите, излезли досега. Сменя се само с нов отчет, а не от търговията. */

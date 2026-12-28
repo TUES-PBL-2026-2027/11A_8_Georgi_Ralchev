@@ -47,7 +47,7 @@ public final class GameLoop implements AutoCloseable {
             R result = command.execute(state);
             repository.save(game, result);
             return result;
-        } catch (OrderRejectedException rejected) {
+        } catch (OrderRejectedException | RefusedException rejected) {
             throw rejected;
         } catch (RuntimeException failure) {
             // Паметта може вече да се различава от базата. Следващата команда ще зареди играта наново.

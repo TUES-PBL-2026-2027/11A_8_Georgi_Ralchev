@@ -29,9 +29,9 @@ class EconomyTest {
 
     @Test
     void lossPaysNoDividendAndEatsTheCash() {
-        EconomicEvent disaster = event(new EventTarget.WholeMarket(), "-1.50", 1, 1);
+        EconomicEvent disaster = event(new EventTarget.WholeMarket(), "-0.75", 1, 1);
 
-        Quarter quarter = economy(1, "0", List.of(COMPANY), List.of(disaster)).nextQuarter();
+        Quarter quarter = economy(1, "0", List.of(COMPANY), List.of(disaster, disaster)).nextQuarter();
 
         assertThat(quarter.reports().getFirst().actualEps()).isEqualByComparingTo("-1.00");
         assertThat(quarter.reports().getFirst().dividendPerShare()).isEqualByComparingTo("0");
@@ -61,6 +61,18 @@ class EconomyTest {
         assertThat(surprises(economy.nextQuarter())).containsExactly("0.0000", "0.0000", "0.0000");
         assertThat(surprises(economy.nextQuarter())).containsExactly("0.3000", "0.2000", "0.0000");
         assertThat(surprises(economy.nextQuarter())).containsExactly("0.0000", "0.0000", "0.0000");
+    }
+
+    @Test
+    void newEventIsFeltFromItsFirstQuarter() {
+        Economy economy = economy(1, "0", List.of(COMPANY), List.of());
+        economy.nextQuarter();
+
+        economy.add(event(new EventTarget.OneCompany(COMPANY.id()), "-0.30", 2, 1));
+
+        assertThat(surprises(economy.nextQuarter())).containsExactly("-0.3000");
+        assertThat(surprises(economy.nextQuarter())).containsExactly("0.0000");
+        assertThat(economy.concerns(new EventTarget.OneSector(new SectorId(99)))).isFalse();
     }
 
     @Test

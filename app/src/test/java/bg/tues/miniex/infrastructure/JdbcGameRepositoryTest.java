@@ -25,40 +25,21 @@ import bg.tues.miniex.engine.OrderRejectedException;
 import bg.tues.miniex.engine.OrderRequest;
 import bg.tues.miniex.engine.ParticipantId;
 import bg.tues.miniex.engine.Side;
-import com.zaxxer.hikari.HikariDataSource;
 import java.math.BigDecimal;
-import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.Container.ExecResult;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.MountableFile;
 
 /**
  * Истински PostgreSQL с играта от database/seed.sql: маркет мейкърът продава 40 NOVA по 48.50,
  * а Борис чака да купи 20 VOLT по 30.00.
  */
-@Testcontainers(disabledWithoutDocker = true)
-class JdbcGameRepositoryTest {
+class JdbcGameRepositoryTest extends DatabaseTest {
 
-    private static final Path SCRIPTS = Path.of("..", "database");
-
-    @Container
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16")
-            .withCopyFileToContainer(MountableFile.forHostPath(SCRIPTS.resolve("schema.sql")), "/sql/schema.sql")
-            .withCopyFileToContainer(MountableFile.forHostPath(SCRIPTS.resolve("seed.sql")), "/sql/seed.sql");
-
-    private HikariDataSource dataSource;
     private GameId game;
     private CompanyId nova;
     private ParticipantId ana;
@@ -68,15 +49,7 @@ class JdbcGameRepositoryTest {
 
     @BeforeEach
     void freshDemoGame() throws Exception {
-        runScript("schema.sql");
         runScript("seed.sql");
-        dataSource = new HikariDataSource();
-        dataSource.setJdbcUrl(POSTGRES.getJdbcUrl());
-        dataSource.setUsername(POSTGRES.getUsername());
-        dataSource.setPassword(POSTGRES.getPassword());
-        dataSource.setSchema("miniex");
-        dataSource.setMaximumPoolSize(3);
-
         game = new GameId(number("SELECT id FROM games").longValue());
         nova = new CompanyId(number("SELECT id FROM companies WHERE ticker = 'NOVA'").longValue());
         ana = player("Ана");
@@ -87,9 +60,8 @@ class JdbcGameRepositoryTest {
     }
 
     @AfterEach
-    void close() {
+    void stopServer() {
         loop.close();
-        dataSource.close();
     }
 
     @Test
@@ -338,30 +310,5 @@ class JdbcGameRepositoryTest {
         return new ParticipantId(number("""
                 SELECT p.id FROM participants p JOIN users u ON u.id = p.user_id
                 WHERE u.display_name = '%s'""".formatted(name)).longValue());
-    }
-
-    private BigDecimal number(String sql) throws SQLException {
-        return new BigDecimal(text(sql));
-    }
-
-    private String text(String sql) throws SQLException {
-        try (Connection connection = dataSource.getConnection();
-             Statement statement = connection.createStatement();
-             ResultSet row = statement.executeQuery(sql)) {
-            row.next();
-            return row.getString(1);
-        }
-    }
-
-    private void execute(String sql) throws SQLException {
-        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
-            statement.execute(sql);
-        }
-    }
-
-    private static void runScript(String name) throws Exception {
-        ExecResult result = POSTGRES.execInContainer("psql", "-q", "-v", "ON_ERROR_STOP=1",
-                "-U", POSTGRES.getUsername(), "-d", POSTGRES.getDatabaseName(), "-f", "/sql/" + name);
-        assertThat(result.getExitCode()).as(result.getStderr()).isZero();
     }
 }
