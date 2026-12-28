@@ -76,6 +76,7 @@ final class Api {
 
         routes.post("/api/games/{id}/quarters/next", this::nextQuarter);
         routes.post("/api/games/{id}/events", this::triggerEvent);
+        routes.post("/api/games/{id}/finish", this::finishGame);
     }
 
     private void register(Context ctx) throws JsonProcessingException {
@@ -169,6 +170,12 @@ final class Api {
                 request.effect(), request.duration());
         ctx.status(HttpStatus.CREATED)
                 .json(Map.of("title", result.title(), "startQuarter", result.event().startQuarter()));
+    }
+
+    /** Отговорът е крайното класиране. */
+    private void finishGame(Context ctx) {
+        games.finish(user(ctx).id(), gameId(ctx));
+        ctx.json(market.leaderboard(gameId(ctx)));
     }
 
     private <T> T body(Context ctx, Class<T> type) throws JsonProcessingException {

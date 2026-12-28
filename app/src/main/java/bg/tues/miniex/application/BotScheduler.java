@@ -42,7 +42,10 @@ public final class BotScheduler implements AutoCloseable {
     /** Грешка в една игра не бива да спира ботовете в останалите. */
     private static CompletableFuture<?> playIn(GameLoop loop) {
         return loop.submit(new BotRoundCommand()).exceptionally(failure -> {
-            LOG.log(Level.ERROR, "bot round failed", failure);
+            // Отказ значи, че играта е приключила. Това не е грешка.
+            if (!(failure.getCause() instanceof RefusedException)) {
+                LOG.log(Level.ERROR, "bot round failed", failure);
+            }
             return null;
         });
     }

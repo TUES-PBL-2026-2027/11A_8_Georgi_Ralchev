@@ -3,6 +3,7 @@ package bg.tues.miniex.infrastructure;
 import bg.tues.miniex.application.BotRoundResult;
 import bg.tues.miniex.application.CommandResult;
 import bg.tues.miniex.application.EventResult;
+import bg.tues.miniex.application.FinishResult;
 import bg.tues.miniex.application.GameId;
 import bg.tues.miniex.application.JoinResult;
 import bg.tues.miniex.application.OrderResult;
@@ -88,6 +89,7 @@ final class ResultWriter {
             case BotRoundResult round -> writeBotRound(round);
             case EventResult event -> writeEvent(event);
             case JoinResult join -> writeJoin(join);
+            case FinishResult finish -> writeFinish(finish);
         }
     }
 
@@ -109,6 +111,13 @@ final class ResultWriter {
         BigDecimal cash = result.account().cash().amount();
         sql.update(INSERT_PLAYER, result.account().owner().value(), game.value(), result.user().value(), cash);
         sql.update(INSERT_DEPOSIT, result.account().owner().value(), cash);
+    }
+
+    private void writeFinish(FinishResult result) throws SQLException {
+        for (OrderResult cancelled : result.cancelled()) {
+            writeOrder(cancelled);
+        }
+        new Sql(connection).update("UPDATE games SET status = 'FINISHED' WHERE id = ?", game.value());
     }
 
     private void writeBotRound(BotRoundResult round) throws SQLException {

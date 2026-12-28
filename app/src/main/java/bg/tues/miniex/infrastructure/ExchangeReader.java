@@ -18,6 +18,8 @@ final class ExchangeReader {
 
     private static final String RULES = "SELECT commission_rate, price_band FROM games WHERE id = ?";
 
+    private static final String FINISHED = "SELECT status = 'FINISHED' FROM games WHERE id = ?";
+
     private static final String LAST_PRICES = "SELECT company_id, price FROM v_last_price WHERE game_id = ?";
 
     private static final String PARTICIPANTS = "SELECT id, cash FROM participants WHERE game_id = ?";
@@ -51,6 +53,9 @@ final class ExchangeReader {
             exchange.account(shares.owner()).addShares(shares.company(), shares.quantity());
         }
         rows.list(WAITING_ORDERS, ExchangeReader::waitingOrder).forEach(exchange::restore);
+        if (rows.game(FINISHED, row -> row.getBoolean(1))) {
+            exchange.close();
+        }
         return exchange;
     }
 

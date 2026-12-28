@@ -44,6 +44,10 @@ public final class GameLoop implements AutoCloseable {
             if (state == null) {
                 state = repository.load(game);
             }
+            // Проверката е тук, а не при подаването: играта може да приключи, докато командата чака реда си.
+            if (state.exchange().isClosed()) {
+                throw new RefusedException(Refusal.GAME_FINISHED);
+            }
             R result = command.execute(state);
             repository.save(game, result);
             return result;

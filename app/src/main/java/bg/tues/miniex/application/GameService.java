@@ -71,6 +71,11 @@ public final class GameService {
         return run(game, new TriggerEventCommand(user, title, target, effect, duration));
     }
 
+    public void finish(UserId user, GameId game) {
+        requireAdmin(user, game);
+        run(game, new FinishGameCommand());
+    }
+
     public ParticipantId participant(UserId user, GameId game) {
         return catalog.participant(game, user).orElseThrow(() -> new RefusedException(Refusal.NOT_IN_THIS_GAME));
     }

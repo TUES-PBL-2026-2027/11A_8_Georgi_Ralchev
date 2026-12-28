@@ -2,6 +2,7 @@ package bg.tues.miniex.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,20 @@ class ExchangeTest {
         exchange.open(buyer);
         exchange.open(seller);
         exchange.list(COMPANY, Money.of("10.00"));
+    }
+
+    @Test
+    void closedExchangeTakesNoMoreOrders() {
+        exchange.place(limit(BUYER, Side.BUY, 60, "10.00"));
+        assertThatIllegalStateException().as("something is still locked").isThrownBy(exchange::close);
+        exchange.cancel(BUYER, exchange.waitingOrders().getFirst().id());
+
+        exchange.close();
+
+        assertThat(exchange.isClosed()).isTrue();
+        assertThatExceptionOfType(OrderRejectedException.class)
+                .isThrownBy(() -> exchange.place(limit(BUYER, Side.BUY, 60, "10.00")))
+                .satisfies(rejected -> assertThat(rejected.reason()).isEqualTo(RejectReason.MARKET_CLOSED));
     }
 
     @Test

@@ -95,6 +95,22 @@ class ApiTest extends DatabaseTest {
     }
 
     @Test
+    void finishedGameStillShowsItsResultButTakesNoOrders() throws Exception {
+        waitForOffers();
+        ana.post(game + "/finish", "", 403);
+
+        assertThat(teacher.post(game + "/finish", "", 200).get(0).get("name").asText()).isEqualTo("ana");
+
+        assertThat(ana.post(game + "/orders", "{'companyId':" + nova + ",'side':'BUY','quantity':1}", 409)
+                .get("error").asText()).isEqualTo("GAME_FINISHED");
+        assertThat(ana.get(game + "/leaderboard", 200)).hasSize(1);
+        assertThat(ana.get(game + "/companies/" + nova + "/book", 200).get("asks")).isEmpty();
+        // Ботовете продължават да опитват на всеки 100 ms, но вече нищо не се променя.
+        Thread.sleep(300);
+        assertThat(ana.get(game + "/companies/" + nova + "/book", 200).get("asks")).isEmpty();
+    }
+
+    @Test
     void nothingIsVisibleWithoutLoginOrMembership() throws Exception {
         Browser stranger = new Browser();
         for (String path : new String[] {"/api/games", game + "/companies", game + "/portfolio",

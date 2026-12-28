@@ -17,6 +17,7 @@ public final class Exchange {
     private final Map<CompanyId, Money> lastPrices = new HashMap<>();
     private final Commission commission;
     private final PriceBand priceBand;
+    private boolean closed;
 
     public Exchange(Commission commission, PriceBand priceBand) {
         this.commission = commission;
@@ -61,12 +62,28 @@ public final class Exchange {
         return order;
     }
 
-    /** Чакащите поръчки на участника във всички компании, първо най-старата. */
-    public List<LimitOrder> waitingOrders(ParticipantId participant) {
+    /** Чакащите поръчки на всички участници, първо най-старата. */
+    public List<LimitOrder> waitingOrders() {
         return waitingOrders.values().stream()
-                .filter(order -> order.participant().equals(participant))
                 .sorted(Comparator.comparingLong(order -> order.id().value()))
                 .toList();
+    }
+
+    /** Чакащите поръчки на участника във всички компании, първо най-старата. */
+    public List<LimitOrder> waitingOrders(ParticipantId participant) {
+        return waitingOrders().stream().filter(order -> order.participant().equals(participant)).toList();
+    }
+
+    /** Затваря завинаги. Преди това всяка чакаща поръчка трябва да е отменена, за да не остане нещо заключено. */
+    public void close() {
+        if (!waitingOrders.isEmpty()) {
+            throw new IllegalStateException(waitingOrders.size() + " orders are still waiting");
+        }
+        closed = true;
+    }
+
+    public boolean isClosed() {
+        return closed;
     }
 
     /**
@@ -121,6 +138,9 @@ public final class Exchange {
 
     // Всички проверки са преди първата промяна: отказана поръчка не оставя следи.
     private void check(Order order) {
+        if (closed) {
+            throw new OrderRejectedException(RejectReason.MARKET_CLOSED);
+        }
         requireListed(order.company());
         if (order instanceof LimitOrder limit && !allowsPrice(limit.company(), limit.limitPrice())) {
             throw new OrderRejectedException(RejectReason.PRICE_OUT_OF_BAND);

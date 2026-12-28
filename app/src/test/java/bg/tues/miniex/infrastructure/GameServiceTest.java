@@ -9,6 +9,7 @@ import bg.tues.miniex.application.BotRoundCommand;
 import bg.tues.miniex.application.GameInfo;
 import bg.tues.miniex.application.GameLoops;
 import bg.tues.miniex.application.GameService;
+import bg.tues.miniex.application.GameStatus;
 import bg.tues.miniex.application.NewGame;
 import bg.tues.miniex.application.Refusal;
 import bg.tues.miniex.application.RefusedException;
@@ -173,6 +174,40 @@ class GameServiceTest extends DatabaseTest {
     }
 
     @Test
+    void finishedGameFreesEverythingAndNeverChangesAgain() throws SQLException {
+        User admin = user("admin");
+        User ana = user("ana");
+        GameInfo game = newGame(admin);
+        games.join(ana.id(), game.joinCode());
+        loops.of(game.id()).submit(new BotRoundCommand()).join();
+        games.placeOrder(ana.id(), game.id(), OrderRequest.limit(nova(), Side.BUY, 10, Money.of("40.50")));
+        assertRefused(Refusal.NOT_THE_ADMIN, () -> games.finish(ana.id(), game.id()));
+
+        games.finish(admin.id(), game.id());
+
+        assertThat(number("SELECT count(*) FROM orders WHERE status IN ('OPEN', 'PARTIALLY_FILLED')"))
+                .isEqualByComparingTo("0");
+        assertThat(number("SELECT sum(reserved_cash) FROM participants")).isEqualByComparingTo("0");
+        assertThat(number("SELECT sum(reserved_quantity) FROM holdings")).isEqualByComparingTo("0");
+        assertThat(games.gamesOf(ana.id())).extracting(GameInfo::status).containsExactly(GameStatus.FINISHED);
+        assertNothingWorksIn(game, admin, ana);
+        // Същото е и за сървър, който тепърва зарежда играта.
+        try (GameLoops restarted = new GameLoops(new JdbcGameRepository(dataSource), List.of())) {
+            games = new GameService(new JdbcGameCatalog(dataSource), restarted);
+            assertNothingWorksIn(game, admin, ana);
+            assertThat(new JdbcGameCatalog(dataSource).running()).isEmpty();
+        }
+    }
+
+    private void assertNothingWorksIn(GameInfo game, User admin, User player) {
+        assertRefused(Refusal.GAME_FINISHED,
+                () -> games.placeOrder(player.id(), game.id(), OrderRequest.market(nova(), Side.BUY, 1)));
+        assertRefused(Refusal.GAME_FINISHED, () -> games.nextQuarter(admin.id(), game.id()));
+        assertRefused(Refusal.GAME_FINISHED, () -> games.finish(admin.id(), game.id()));
+        assertRefused(Refusal.UNKNOWN_GAME, () -> games.join(user("late" + System.nanoTime()).id(), game.joinCode()));
+    }
+
+    @Test
     void outsidersAndWrongCodesAreRefused() {
         GameInfo game = newGame(user("admin"));
         User ana = user("ana");
@@ -196,8 +231,12 @@ class GameServiceTest extends DatabaseTest {
         return games.create(new NewGame("Клас 11А", admin.id(), Money.of("10000.00"), 42));
     }
 
-    private CompanyId nova() throws SQLException {
-        return new CompanyId(number("SELECT id FROM companies WHERE ticker = 'NOVA'").longValue());
+    private CompanyId nova() {
+        try {
+            return new CompanyId(number("SELECT id FROM companies WHERE ticker = 'NOVA'").longValue());
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static void assertRefused(Refusal reason, Runnable action) {

@@ -3,6 +3,7 @@ package bg.tues.miniex.infrastructure;
 import bg.tues.miniex.application.GameCatalog;
 import bg.tues.miniex.application.GameId;
 import bg.tues.miniex.application.GameInfo;
+import bg.tues.miniex.application.GameStatus;
 import bg.tues.miniex.application.NewGame;
 import bg.tues.miniex.application.StartingMarket;
 import bg.tues.miniex.application.UserId;
@@ -17,7 +18,7 @@ import javax.sql.DataSource;
 public final class JdbcGameCatalog implements GameCatalog {
 
     private static final String GAMES =
-            "SELECT id, name, join_code, admin_id, starting_cash, current_quarter FROM games ";
+            "SELECT id, name, join_code, admin_id, status, starting_cash, current_quarter FROM games ";
 
     private static final String OF_USER = GAMES + """
             WHERE admin_id = ? OR id IN (SELECT game_id FROM participants WHERE user_id = ?)
@@ -66,7 +67,7 @@ public final class JdbcGameCatalog implements GameCatalog {
 
     private static GameInfo game(ResultSet row) throws SQLException {
         return new GameInfo(new GameId(row.getLong("id")), row.getString("name"), row.getString("join_code"),
-                new UserId(row.getLong("admin_id")), new Money(row.getBigDecimal("starting_cash")),
-                row.getInt("current_quarter"));
+                new UserId(row.getLong("admin_id")), GameStatus.valueOf(row.getString("status")),
+                new Money(row.getBigDecimal("starting_cash")), row.getInt("current_quarter"));
     }
 }

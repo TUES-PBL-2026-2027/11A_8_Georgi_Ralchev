@@ -43,7 +43,7 @@ final class Errors {
             case WRONG_EMAIL_OR_PASSWORD -> HttpStatus.UNAUTHORIZED;
             case NOT_IN_THIS_GAME, NOT_THE_ADMIN -> HttpStatus.FORBIDDEN;
             case UNKNOWN_GAME, UNKNOWN_EVENT_TARGET -> HttpStatus.NOT_FOUND;
-            case EMAIL_TAKEN -> HttpStatus.CONFLICT;
+            case EMAIL_TAKEN, GAME_FINISHED -> HttpStatus.CONFLICT;
         };
     }
 
