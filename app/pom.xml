@@ -12,6 +12,10 @@
 
     <artifactId>miniex-app</artifactId>
 
+    <properties>
+        <exec.mainClass>bg.tues.miniex.Main</exec.mainClass>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>bg.tues.miniex</groupId>
@@ -72,9 +76,6 @@
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.8.0</version>
-                <configuration>
-                    <mainClass>bg.tues.miniex.Demo</mainClass>
-                </configuration>
             </plugin>
         </plugins>
     </build>

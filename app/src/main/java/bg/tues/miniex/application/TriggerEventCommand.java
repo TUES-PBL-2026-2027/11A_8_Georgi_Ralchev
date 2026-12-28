@@ -15,6 +15,8 @@ public record TriggerEventCommand(UserId admin, String title, EventTarget target
 
     public TriggerEventCommand {
         title = title.strip();
+        // Проверява силата и продължителността още тук, преди командата да влезе в опашката.
+        new EconomicEvent(target, effect, 1, duration);
         if (title.isEmpty() || title.length() > 100) {
             throw new IllegalArgumentException("event title must have 1 to 100 characters");
         }
