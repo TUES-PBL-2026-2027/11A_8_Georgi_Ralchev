@@ -60,9 +60,13 @@ class MarketMakerStrategyTest {
     }
 
     @Test
-    void keepsTheTwoPricesApartForTheCheapestShare() {
-        assertThat(decide("0.02", "10000.00", 100)).containsExactly(buy(10, "0.01"), sell(10, "0.03"));
-        assertThat(decide("0.01", "10000.00", 100)).containsExactly(sell(10, "0.02"));
+    void keepsTheTwoPricesApartForACheapShare() {
+        assertThat(decide("0.10", "10000.00", 100)).containsExactly(buy(10, "0.09"), sell(10, "0.11"));
+    }
+
+    @Test
+    void offersNothingWhenEvenOneCentIsOutsideThePriceBand() {
+        assertThat(decide("0.02", "10000.00", 100)).isEmpty();
     }
 
     @Test
@@ -85,7 +89,7 @@ class MarketMakerStrategyTest {
         }
         exchange.open(bot);
         exchange.list(COMPANY, Money.of(lastPrice));
-        return strategy.decide(new MarketView(exchange, BOT, COMPANY, Money.of("33.00")));
+        return strategy.decide(new MarketView(exchange, BOT, COMPANY, Money.of("33.00"), List.of()));
     }
 
     private static OrderRequest buy(long quantity, String price) {

@@ -53,41 +53,29 @@ class ValueStrategyTest {
         bot.addShares(COMPANY, 100);
         offer(Side.BUY, 50, "40.00");
 
-        assertThat(decide(FAIR)).containsExactly(sell(10, "40.00"));
+        assertThat(decide(FAIR)).containsExactly(buy(10, "29.70"), sell(10, "40.00"));
     }
 
     @Test
-    void waitsWhenTheDifferenceIsSmall() {
+    void otherwiseItsOffersWaitTenPercentAway() {
         bot.addShares(COMPANY, 100);
+        assertThat(decide(FAIR)).containsExactly(buy(10, "29.70"), sell(10, "36.30"));
+
         offer(Side.BUY, 50, "32.00");
         offer(Side.SELL, 50, "32.50");
-
-        assertThat(decide(FAIR)).isEmpty();
+        assertThat(decide(FAIR)).containsExactly(buy(10, "29.70"), sell(10, "36.30"));
     }
 
     @Test
-    void actsFromExactlyTenPercent() {
-        bot.addShares(COMPANY, 100);
-        offer(Side.BUY, 50, "36.29");
-        assertThat(decide(FAIR)).isEmpty();
-        offer(Side.BUY, 50, "36.30");
-        assertThat(decide(FAIR)).containsExactly(sell(10, "36.30"));
-    }
-
-    @Test
-    void buysFromExactlyTenPercentBelow() {
-        offer(Side.SELL, 50, "29.71");
-        assertThat(decide(FAIR)).isEmpty();
-        offer(Side.SELL, 50, "29.70");
-        assertThat(decide(FAIR)).containsExactly(buy(10, "29.70"));
-    }
-
-    @Test
-    void takesOnlyTheBestPrice() {
+    void neverPaysMoreThanTheBestPrice() {
         offer(Side.SELL, 3, "25.00");
         offer(Side.SELL, 50, "26.00");
 
-        assertThat(decide(FAIR)).containsExactly(buy(3, "25.00"));
+        decide(FAIR).forEach(request -> place(BOT, request));
+
+        // Взима трите евтини, а за останалите седем чака на същата цена.
+        assertThat(bot.shares(COMPANY)).isEqualTo(3);
+        assertThat(exchange.book(COMPANY).quantityAt(Side.BUY, Money.of("25.00"))).isEqualTo(7);
     }
 
     @Test
@@ -101,42 +89,24 @@ class ValueStrategyTest {
         assertThat(orders).containsExactly(buy(3, "25.00"));
         place(BOT, orders.getFirst());
         assertThat(bot.cash()).isEqualTo(Money.of("24.25"));
-        assertThat(decide(FAIR)).isEmpty();
+        assertThat(decide(FAIR)).containsExactly(sell(3, "36.30"));
     }
 
     @Test
     void sellsOnlySharesItHas() {
         offer(Side.BUY, 50, "40.00");
-        assertThat(decide(FAIR)).isEmpty();
+        assertThat(decide(FAIR)).containsExactly(buy(10, "29.70"));
 
         bot.addShares(COMPANY, 4);
-        assertThat(decide(FAIR)).containsExactly(sell(4, "40.00"));
+        assertThat(decide(FAIR)).containsExactly(buy(10, "29.70"), sell(4, "40.00"));
     }
 
     @Test
-    void waitsWhenNobodyTrades() {
+    void skipsPricesTheExchangeWouldReject() {
         bot.addShares(COMPANY, 100);
 
-        assertThat(decide(FAIR)).isEmpty();
-    }
-
-    @Test
-    void badReportPushesThePriceDown() {
-        bot.addShares(COMPANY, 100);
-        offer(Side.BUY, 10, "33.00");
-        offer(Side.BUY, 10, "31.00");
-        offer(Side.BUY, 10, "29.00");
-        assertThat(decide(FAIR)).isEmpty();
-
-        // Лош отчет: справедливата цена пада на 27.00 и всичко от 29.70 нагоре вече е скъпо.
-        Money afterReport = Money.of("27.00");
-        for (List<OrderRequest> orders = decide(afterReport); !orders.isEmpty(); orders = decide(afterReport)) {
-            place(BOT, orders.getFirst());
-        }
-
-        assertThat(exchange.lastPrice(COMPANY)).isEqualTo(Money.of("31.00"));
-        assertThat(exchange.book(COMPANY).bestBid()).contains(Money.of("29.00"));
-        assertThat(bot.shares(COMPANY)).isEqualTo(80);
+        // Коридорът е от 16.50 до 49.50, а границите на бота са 45.00 и 55.00.
+        assertThat(decide(Money.of("50.00"))).containsExactly(buy(10, "45.00"));
     }
 
     @Test
@@ -147,7 +117,7 @@ class ValueStrategyTest {
     }
 
     private List<OrderRequest> decide(Money fairPrice) {
-        return strategy.decide(new MarketView(exchange, BOT, COMPANY, fairPrice));
+        return strategy.decide(new MarketView(exchange, BOT, COMPANY, fairPrice, List.of()));
     }
 
     private void offer(Side side, long quantity, String price) {

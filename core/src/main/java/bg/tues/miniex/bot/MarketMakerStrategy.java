@@ -42,11 +42,8 @@ public record MarketMakerStrategy(BigDecimal spread, long portion, long targetSh
         Money bid = new Money(center.subtract(halfSpread).setScale(2, RoundingMode.DOWN));
         Money ask = new Money(center.add(halfSpread).setScale(2, RoundingMode.UP));
 
-        List<OrderRequest> orders = new ArrayList<>();
-        if (bid.isPositive()) {
-            addOrder(orders, market, Side.BUY, bid, market.affordableShares(bid));
-        }
-        addOrder(orders, market, Side.SELL, ask, shares);
+        List<OrderRequest> orders = new ArrayList<>(market.order(Side.BUY, portion, bid));
+        orders.addAll(market.order(Side.SELL, portion, ask));
         return orders;
     }
 
@@ -55,13 +52,6 @@ public record MarketMakerStrategy(BigDecimal spread, long portion, long targetSh
         long excess = Math.clamp(shares - targetShares, -tolerance, tolerance);
         return maxShift.multiply(BigDecimal.valueOf(excess))
                 .divide(BigDecimal.valueOf(tolerance), MathContext.DECIMAL64);
-    }
-
-    private void addOrder(List<OrderRequest> orders, MarketView market, Side side, Money price, long possible) {
-        long quantity = Math.min(portion, possible);
-        if (quantity > 0) {
-            orders.add(OrderRequest.limit(market.company(), side, quantity, price));
-        }
     }
 
     private static void requirePart(BigDecimal value, String name) {

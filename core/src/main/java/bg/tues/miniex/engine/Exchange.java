@@ -78,11 +78,14 @@ public final class Exchange {
     }
 
     public Money lastPrice(CompanyId company) {
-        Money price = lastPrices.get(company);
-        if (price == null) {
+        requireListed(company);
+        return lastPrices.get(company);
+    }
+
+    private void requireListed(CompanyId company) {
+        if (!lastPrices.containsKey(company)) {
             throw new OrderRejectedException(RejectReason.UNKNOWN_COMPANY);
         }
-        return price;
     }
 
     public Account account(ParticipantId participant) {
@@ -91,6 +94,11 @@ public final class Exchange {
             throw new IllegalArgumentException("no account for participant " + participant.value());
         }
         return account;
+    }
+
+    /** Влиза ли цената в коридора около последната сделка. */
+    public boolean allowsPrice(CompanyId company, Money price) {
+        return priceBand.allows(price, lastPrice(company));
     }
 
     /** Колко акции на тази цена може да плати участникът с незаключените си пари. */
@@ -104,8 +112,8 @@ public final class Exchange {
 
     // Всички проверки са преди първата промяна: отказана поръчка не оставя следи.
     private void check(Order order) {
-        Money lastPrice = lastPrice(order.company());
-        if (order instanceof LimitOrder limit && !priceBand.allows(limit.limitPrice(), lastPrice)) {
+        requireListed(order.company());
+        if (order instanceof LimitOrder limit && !allowsPrice(limit.company(), limit.limitPrice())) {
             throw new OrderRejectedException(RejectReason.PRICE_OUT_OF_BAND);
         }
         if (book(order.company()).hasOwnOrderAgainst(order)) {
