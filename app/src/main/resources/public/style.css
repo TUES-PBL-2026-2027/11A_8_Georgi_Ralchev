@@ -1,0 +1,69 @@
+:root {
+    color-scheme: light dark;
+    --back: light-dark(#f6f7f9, #14171c);
+    --card: light-dark(#ffffff, #1d2128);
+    --line: light-dark(#d9dde3, #333943);
+    --text: light-dark(#1b1f26, #e8eaee);
+    --muted: light-dark(#5b6472, #9aa3b0);
+    --accent: light-dark(#1f5fbf, #8ab4f8);
+    --on-accent: light-dark(#ffffff, #14171c);
+    --up: light-dark(#14763c, #5fd08c);
+    --down: light-dark(#b3261e, #ff8f86);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+    margin: 0 auto;
+    max-width: 960px;
+    padding: 0 16px 48px;
+    background: var(--back);
+    color: var(--text);
+    font: 16px/1.5 system-ui, sans-serif;
+}
+
+header { display: flex; justify-content: space-between; align-items: center; }
+h1 { font-size: 1.5rem; }
+h2 { margin: 0 0 12px; font-size: 1.15rem; }
+
+#auth, #games { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+form, #games > div, .scroll { padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+
+label { display: block; margin-bottom: 12px; color: var(--muted); }
+input {
+    display: block; width: 100%; margin-top: 4px; padding: 9px 10px;
+    border: 1px solid var(--line); border-radius: 6px;
+    background: var(--back); color: var(--text); font: inherit;
+}
+#join input { text-transform: uppercase; }
+
+button {
+    padding: 9px 16px; border: 0; border-radius: 6px;
+    background: var(--accent); color: var(--on-accent); font: inherit; cursor: pointer;
+}
+button:disabled { opacity: .6; cursor: default; }
+button.quiet { padding: 6px 0; background: none; color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+#game-list { margin: 0; padding: 0; list-style: none; }
+#error { padding: 10px 14px; border: 1px solid var(--down); border-radius: 6px; color: var(--down); }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+th { color: var(--muted); font-weight: 500; }
+td small { color: var(--muted); }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+
+/* На тесен екран цената и промяната трябва да се виждат без превъртане. */
+@media (max-width: 600px) {
+    .scroll { padding: 8px; }
+    th, td { padding: 10px 6px; }
+    th { white-space: normal; }
+    th:nth-child(2), td:nth-child(2) { display: none; }
+    td small { display: block; }
+}

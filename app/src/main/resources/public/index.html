@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MiniEx</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+<header>
+    <h1>MiniEx</h1>
+    <button id="logout" class="quiet" hidden>Изход</button>
+</header>
+<main>
+    <p id="error" role="alert" hidden></p>
+
+    <section id="auth" hidden>
+        <form id="login">
+            <h2>Вход</h2>
+            <label>Имейл <input name="email" type="email" autocomplete="username" required></label>
+            <label>Парола <input name="password" type="password" autocomplete="current-password" required></label>
+            <button>Влез</button>
+        </form>
+        <form id="register">
+            <h2>Нов профил</h2>
+            <label>Име <input name="displayName" maxlength="40" autocomplete="nickname" required></label>
+            <label>Имейл <input name="email" type="email" autocomplete="username" required></label>
+            <label>Парола (поне 8 знака)
+                <input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+            <button>Регистрирай се</button>
+        </form>
+    </section>
+
+    <section id="games" hidden>
+        <div>
+            <h2>Моите игри</h2>
+            <ul id="game-list"></ul>
+            <p id="no-games">Още нямаш игри. Създай нова или влез с код.</p>
+        </div>
+        <form id="join">
+            <h2>Влез с код</h2>
+            <label>Код <input name="code" maxlength="6" autocomplete="off" required></label>
+            <button>Влез в играта</button>
+        </form>
+        <form id="create">
+            <h2>Нова игра</h2>
+            <label>Име <input name="name" maxlength="60" autocomplete="off" required></label>
+            <label>Начални пари
+                <input name="startingCash" type="number" min="100" max="1000000" step="0.01" value="10000" required></label>
+            <button>Създай</button>
+        </form>
+    </section>
+
+    <section id="market" hidden>
+        <button id="back" class="quiet">← Моите игри</button>
+        <h2 id="game-name"></h2>
+        <p>Код за влизане: <strong id="join-code"></strong></p>
+        <div class="scroll">
+            <table>
+                <thead>
+                <tr>
+                    <th>Компания</th>
+                    <th>Сектор</th>
+                    <th class="number">Цена</th>
+                    <th class="number">Откакто гледаш</th>
+                    <th class="number">P/E</th>
+                </tr>
+                </thead>
+                <tbody id="companies"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

@@ -41,6 +41,10 @@ public final class Server implements AutoCloseable {
             config.startup.showJavalinBanner = false;
             config.http.maxRequestSize = LARGEST_BODY;
             config.jsonMapper(new JavalinJackson(json, false));
+            config.staticFiles.add("/public");
+            // Страницата изпълнява само собствените си файлове, дори някой да успее да вкара чужд код в нея.
+            config.routes.before(ctx -> ctx.header("Content-Security-Policy",
+                    "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'"));
             api.addTo(config.routes);
             Errors.addTo(config.routes);
         });

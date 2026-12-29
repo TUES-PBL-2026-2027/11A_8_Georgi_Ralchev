@@ -66,8 +66,9 @@ Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CS
 | Край на играта: чакащите поръчки се отменят, а класацията остава окончателна | ✅ |
 | Портфейл с печалба и загуба, класация, свещи | ✅ |
 | REST API | ✅ |
+| Сайт: вход, игри с код и цените на компаниите, които се обновяват през 3 секунди | ✅ |
 | Тестове в GitHub Actions при всеки push | ✅ |
-| Сайт, WebSocket, Flyway, доставка и Kubernetes | предстои |
+| Останалото от сайта (поръчки, портфейл, графика), WebSocket, Flyway, доставка и Kubernetes | предстои |
 
 ## Промени спрямо плана
 
@@ -134,7 +135,7 @@ Java 21 и Maven · Javalin · PostgreSQL 16, JDBC, HikariCP, Flyway · HTML, CS
 .\mvnw.cmd test
 ```
 
-**Сървър** на http://localhost:8080. Спира се с Ctrl+C, а игрите остават в базата.
+**Сървър** и сайт на http://localhost:8080. Спира се с Ctrl+C, а игрите остават в базата.
 
 ```powershell
 docker compose -f deploy/docker-compose.yml up -d --wait

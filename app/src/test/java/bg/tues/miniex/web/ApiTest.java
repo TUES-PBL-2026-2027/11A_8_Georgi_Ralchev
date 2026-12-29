@@ -127,6 +127,17 @@ class ApiTest extends DatabaseTest {
     }
 
     @Test
+    void siteOpensWithoutLogin() throws Exception {
+        Browser stranger = new Browser();
+
+        HttpResponse<String> page = stranger.send("GET", "/", "", 200);
+
+        assertThat(page.body()).contains("<title>MiniEx</title>").contains("Моите игри");
+        assertThat(page.headers().firstValue("Content-Security-Policy")).isPresent();
+        assertThat(stranger.send("GET", "/app.js", "", 200).body()).contains("showGames");
+    }
+
+    @Test
     void sessionCookieIsHiddenFromScriptsAndOtherSites() throws Exception {
         String cookie = ana.send("POST", "/api/auth/login", "{'email':'ana@test.bg','password':'correct horse'}", 200)
                 .headers().firstValue("Set-Cookie").orElseThrow();
